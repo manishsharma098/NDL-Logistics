@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NDL Logistics
 
-## Getting Started
+Fleet and trip records for one company owner and the drivers they assign.
 
-First, run the development server:
+Owners sign in with email and password. Drivers sign in with the mobile number and password the owner sets. There is no public registration page.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Setup
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Create a Supabase project and disable public email sign-ups.
+2. In Authentication → URL configuration, allow `http://localhost:3000/auth/callback`.
+3. Run `supabase/migrations/20261218120000_init.sql` in the SQL editor.
+4. Copy `.env.example` to `.env.local` and fill in the project URL, anon key, and service role key.
+5. Set `OWNER_EMAIL`, `OWNER_PASSWORD`, `OWNER_NAME`, and `COMPANY_NAME`, then run `npm run provision:owner`.
+6. Run `npm run dev` and sign in at `/login`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The service role key stays on the server. It is used to create driver accounts and to record meter readings after OCR. It is not sent to the browser.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Trip record
 
-## Learn More
+The owner creates every trip. A driver then photographs the empty vehicle, the loading, the starting KM meter, the unloading, and the final KM meter. Gallery upload is not offered for those photos. The trip cannot start or finish until the database checks pass.
 
-To learn more about Next.js, take a look at the following resources:
+Total KM is final KM minus starting KM. A negative result is rejected. A distance above the company review limit stays in review until the owner approves it. Starting KM is locked once the trip is in progress. Low-confidence or corrected meter readings wait for the owner.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+OCR uses Tesseract by default. Set `OCR_PROVIDER=http` and `OCR_HTTP_URL` to send the same photo to another service. The expected JSON is `{ "reading": 25450, "confidence": 0.91, "rawText": "25450" }`. A failed read returns no number.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Location
 
-## Deploy on Vercel
+The web app records departure, delivery, and periodic positions only while the driver keeps the trip page open. It does not track in the background after the browser is closed or the phone locks. The location table accepts a later `android` client for a native driver app.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Storage
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Trip photos and documents are in private buckets. Pages load them with short-lived signed URLs.
+# NDL-Logistics
