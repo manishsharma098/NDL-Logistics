@@ -1,0 +1,74 @@
+import { cn } from "@/lib/utils";
+
+export function Input(props: React.ComponentProps<"input">) {
+  return (
+    <input
+      {...props}
+      className={cn(
+        "h-11 w-full rounded-lg border border-border bg-white px-3 text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15",
+        props.className,
+      )}
+    />
+  );
+}
+
+export function Textarea(props: React.ComponentProps<"textarea">) {
+  return (
+    <textarea
+      {...props}
+      className={cn(
+        "min-h-24 w-full rounded-lg border border-border bg-white px-3 py-2 text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15",
+        props.className,
+      )}
+    />
+  );
+}
+
+export function Select(props: React.ComponentProps<"select">) {
+  return (
+    <select
+      {...props}
+      className={cn(
+        "h-11 w-full rounded-lg border border-border bg-white px-3 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15",
+        props.className,
+      )}
+    />
+  );
+}
+
+export function Label({ className, ...props }: React.ComponentProps<"label">) {
+  return <label className={cn("mb-1.5 block text-sm font-medium text-foreground", className)} {...props} />;
+}
+
+export function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <Label>{label}</Label>
+      {children}
+      {error ? <p className="mt-1 text-sm text-destructive">{error}</p> : null}
+    </div>
+  );
+}
+
+export function Alert({
+  tone = "error",
+  children,
+}: {
+  tone?: "error" | "success" | "warning";
+  children: React.ReactNode;
+}) {
+  const styles = {
+    error: "border-[#f0d4d1] bg-[#fdf6f5] text-[#7d2c27]",
+    success: "border-[#d5e6db] bg-[#f3f8f5] text-[#1b4332]",
+    warning: "border-[#eadcbf] bg-[#fbf7ef] text-[#7a5314]",
+  };
+  return <div className={cn("rounded-lg border px-3 py-2 text-sm", styles[tone])}>{children}</div>;
+}
