@@ -35,7 +35,7 @@ async function LoginContent({
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-6xl items-center gap-8 px-5 py-8 lg:grid-cols-2 lg:gap-16 lg:px-10 lg:py-12">
       <section className="max-w-xl">
-        <p className="text-sm font-semibold tracking-[0.18em] text-[#3ddc84] uppercase">NDL Logistics</p>
+        <p className="text-sm font-semibold tracking-[0.18em] text-white/70 uppercase">NDL Logistics</p>
         <div className="mt-5 sm:mt-6">
           <FleetArt />
         </div>
@@ -49,7 +49,7 @@ async function LoginContent({
       </section>
 
       <section className="w-full">
-        <div className="rounded-[32px] border border-white/10 bg-[#171c19]/92 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:p-8 lg:p-10">
+        <div className="rounded-[32px] border border-white/10 bg-[#1a1a1a] p-6 shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:p-8 lg:p-10">
           <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
           <p className="mt-2 mb-6 text-sm leading-6 text-white/55">
             Owners use email. Drivers use the mobile number from their fleet owner.
@@ -63,7 +63,7 @@ async function LoginContent({
           )}
           <p className="mt-6 text-center text-sm text-white/45">
             Owner accounts are created by an administrator.{" "}
-            <Link href="/forgot-password" className="text-[#3ddc84]">
+            <Link href="/forgot-password" className="text-white">
               Reset password
             </Link>
           </p>

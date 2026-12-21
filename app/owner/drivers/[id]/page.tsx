@@ -46,7 +46,7 @@ async function DriverContent({
         }
       />
       {query.notice === "vehicle" ? (
-        <p className="mb-4 text-sm text-[#7a5314]">The driver was created, but the vehicle could not be assigned. Choose one below.</p>
+        <p className="mb-4 text-sm text-[#e51e31]">The driver was created, but the vehicle could not be assigned. Choose one below.</p>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
         <div className="space-y-4">

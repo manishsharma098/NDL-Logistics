@@ -16,7 +16,7 @@ export function AppFrame({
 }) {
   return (
     <div className="min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-border bg-white md:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-border bg-background md:flex">
         <div className="px-6 py-5">
           <p className="text-sm font-semibold tracking-tight">NDL Logistics</p>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{title}</p>
@@ -32,7 +32,7 @@ export function AppFrame({
         </div>
       </aside>
       <div className="md:pl-60">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-white/95 px-4 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:hidden">
           <MobileNav title="NDL Logistics">
             <SidebarNav items={items} />
             <form action={signOut} className="px-3 pt-4">

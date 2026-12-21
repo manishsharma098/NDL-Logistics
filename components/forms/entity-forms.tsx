@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { Controller, useForm, type Resolver } from "react-hook-form";
 import type { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createDriver, setDriverPassword, updateDriver } from "@/lib/actions/drivers";
@@ -16,6 +16,7 @@ import {
   updateDriverSchema,
   vehicleSchema,
 } from "@/lib/validations";
+import { DatePicker, DateTimePicker } from "@/components/ui/date-picker";
 import { Alert, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { goodsUnits, timeZones, unitLabel, vehicleTypes, type DriverRecord, type VehicleRecord } from "@/types/domain";
@@ -84,7 +85,11 @@ export function DriverForm({
           <Input {...form.register("licenceNumber")} />
         </Field>
         <Field label="Licence expiry" error={form.formState.errors.licenceExpiry?.message}>
-          <Input type="date" {...form.register("licenceExpiry")} />
+          <Controller
+            control={form.control}
+            name="licenceExpiry"
+            render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} />}
+          />
         </Field>
         <Field label="Assigned vehicle" error={form.formState.errors.vehicleId?.message}>
           <Select {...form.register("vehicleId")}>
@@ -357,10 +362,18 @@ export function TripForm({
           </Select>
         </Field>
         <Field label="Expected departure" error={form.formState.errors.expectedDeparture?.message}>
-          <Input type="datetime-local" {...form.register("expectedDeparture")} />
+          <Controller
+            control={form.control}
+            name="expectedDeparture"
+            render={({ field }) => <DateTimePicker value={field.value} onChange={field.onChange} />}
+          />
         </Field>
         <Field label="Expected arrival" error={form.formState.errors.expectedArrival?.message}>
-          <Input type="datetime-local" {...form.register("expectedArrival")} />
+          <Controller
+            control={form.control}
+            name="expectedArrival"
+            render={({ field }) => <DateTimePicker value={field.value} onChange={field.onChange} />}
+          />
         </Field>
       </div>
       <Field label="Notes">

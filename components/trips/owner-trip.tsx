@@ -47,7 +47,7 @@ export function OwnerTrip({
           <Link
             key={item.id}
             href={`/owner/trips/${trip.id}?tab=${item.id}`}
-            className={`shrink-0 rounded-lg px-3 py-2 text-sm ${current === item.id ? "bg-secondary font-medium text-primary" : "bg-white text-muted-foreground"}`}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm ${current === item.id ? "bg-secondary font-medium text-white" : "bg-card text-muted-foreground"}`}
           >
             {item.label}
           </Link>

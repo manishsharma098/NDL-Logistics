@@ -11,7 +11,7 @@ import { Alert } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
-  "h-14 w-full rounded-2xl border border-white/10 bg-white/6 px-4 text-base text-white outline-none placeholder:text-white/35 focus:border-[#3ddc84] focus:ring-4 focus:ring-[#3ddc84]/15";
+  "h-14 w-full rounded-2xl border border-white/15 bg-[#2a2a2a] px-4 text-base text-white outline-none placeholder:text-white/35 focus:border-white focus:ring-4 focus:ring-white/10";
 
 export function LoginForm({ nextPath, notice }: { nextPath?: string; notice?: string }) {
   const [role, setRole] = useState<"owner" | "driver">("owner");
@@ -26,7 +26,7 @@ export function LoginForm({ nextPath, notice }: { nextPath?: string; notice?: st
             onClick={() => setRole(item)}
             className={cn(
               "rounded-full text-base font-medium",
-              role === item ? "bg-white text-[#14211b]" : "text-white/70",
+              role === item ? "bg-white text-[#111111]" : "text-white/70",
             )}
           >
             {item === "owner" ? "Owner" : "Driver"}
@@ -68,7 +68,7 @@ function OwnerFields({ nextPath }: { nextPath?: string }) {
         <span className="mb-2 block text-sm font-medium text-white/80">Email</span>
         <input type="email" autoComplete="username" className={fieldClass} {...form.register("email")} />
         {form.formState.errors.email?.message ? (
-          <span className="mt-2 block text-sm text-[#ffb4ae]">{form.formState.errors.email.message}</span>
+          <span className="mt-2 block text-sm text-[#e51e31]">{form.formState.errors.email.message}</span>
         ) : null}
       </label>
       <label className="block">
@@ -90,13 +90,13 @@ function OwnerFields({ nextPath }: { nextPath?: string }) {
           </button>
         </span>
         {form.formState.errors.password?.message ? (
-          <span className="mt-2 block text-sm text-[#ffb4ae]">{form.formState.errors.password.message}</span>
+          <span className="mt-2 block text-sm text-[#e51e31]">{form.formState.errors.password.message}</span>
         ) : null}
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#3ddc84] text-base font-semibold text-[#102117] disabled:opacity-70"
+        className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111111] disabled:opacity-70"
       >
         <Truck className="size-5" />
         {pending ? "Signing in…" : "Sign in"}
@@ -139,7 +139,7 @@ function DriverFields({ nextPath }: { nextPath?: string }) {
           {...form.register("phone")}
         />
         {form.formState.errors.phone?.message ? (
-          <span className="mt-2 block text-sm text-[#ffb4ae]">{form.formState.errors.phone.message}</span>
+          <span className="mt-2 block text-sm text-[#e51e31]">{form.formState.errors.phone.message}</span>
         ) : null}
       </label>
       <label className="block">
@@ -161,14 +161,14 @@ function DriverFields({ nextPath }: { nextPath?: string }) {
           </button>
         </span>
         {form.formState.errors.password?.message ? (
-          <span className="mt-2 block text-sm text-[#ffb4ae]">{form.formState.errors.password.message}</span>
+          <span className="mt-2 block text-sm text-[#e51e31]">{form.formState.errors.password.message}</span>
         ) : null}
       </label>
       <p className="text-sm leading-6 text-white/55">Use the password your fleet owner gave you.</p>
       <button
         type="submit"
         disabled={pending}
-        className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#3ddc84] text-base font-semibold text-[#102117] disabled:opacity-70"
+        className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-base font-semibold text-[#111111] disabled:opacity-70"
       >
         <Truck className="size-5" />
         {pending ? "Signing in…" : "Sign in"}

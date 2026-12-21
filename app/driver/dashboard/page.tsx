@@ -50,7 +50,7 @@ async function DriverHome() {
         <div className="mt-6 space-y-3">
           <h2 className="text-sm font-medium">Earlier trips</h2>
           {past.map((trip) => (
-            <Link key={trip.id} href={`/driver/trips/${trip.id}`} className="block rounded-xl border border-border bg-white p-4">
+            <Link key={trip.id} href={`/driver/trips/${trip.id}`} className="block rounded-xl border border-border bg-card p-4">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-medium">{trip.code}</span>
                 <TripBadge status={trip.status} />

@@ -37,7 +37,7 @@ async function DashboardContent() {
         </p>
       ) : null}
       {data.notices.length > 0 ? (
-        <div className="mt-4 rounded-xl border border-border bg-white p-4">
+        <div className="mt-4 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-medium">Updates</h2>
             <form action={markNoticesRead}>

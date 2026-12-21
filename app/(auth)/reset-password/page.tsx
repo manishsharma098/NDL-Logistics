@@ -21,7 +21,7 @@ async function ResetContent() {
         {session?.user ? (
           <ResetForm />
         ) : (
-          <p className="rounded-3xl border border-white/10 bg-white p-6 text-sm text-[#3d4742]">
+          <p className="rounded-3xl border border-white/10 bg-[#1a1a1a] p-6 text-sm text-white">
             Open the reset link from your email again.
           </p>
         )}

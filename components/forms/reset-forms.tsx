@@ -15,7 +15,7 @@ export function ForgotForm() {
   const form = useForm({ resolver: zodResolver(forgotSchema), defaultValues: { email: "" } });
   return (
     <form
-      className="space-y-4 rounded-xl border border-border bg-white p-5"
+      className="space-y-4 rounded-xl border border-border bg-card p-5 text-foreground"
       onSubmit={form.handleSubmit((values) => {
         setError(null);
         startTransition(async () => {
@@ -43,7 +43,7 @@ export function ResetForm() {
   const form = useForm({ resolver: zodResolver(resetSchema), defaultValues: { password: "" } });
   return (
     <form
-      className="space-y-4 rounded-xl border border-border bg-white p-5"
+      className="space-y-4 rounded-xl border border-border bg-card p-5 text-foreground"
       onSubmit={form.handleSubmit((values) => {
         setError(null);
         startTransition(async () => {

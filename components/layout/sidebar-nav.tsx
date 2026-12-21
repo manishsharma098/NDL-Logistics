@@ -59,7 +59,7 @@ export function SidebarNav({ items }: { items: NavItem[] }) {
             href={item.href}
             className={cn(
               "flex h-10 items-center gap-2.5 rounded-lg px-3 text-sm",
-              active ? "bg-secondary font-medium text-primary" : "text-foreground hover:bg-muted",
+              active ? "border-l-2 border-[#e51e31] bg-secondary font-medium text-white" : "text-foreground hover:bg-muted",
             )}
           >
             <Icon className="size-4" strokeWidth={1.75} />

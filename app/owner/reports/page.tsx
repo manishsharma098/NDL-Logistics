@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { TripBadge } from "@/components/ui/status-badge";
 import { PageHeader, PageSkeleton, Panel } from "@/components/ui/page";
 import { reportTrips, listDrivers } from "@/lib/data/records";
@@ -49,9 +50,9 @@ async function ReportsContent({ searchParams }: { searchParams: Promise<Record<s
         }
       />
       <form className="mb-4 grid gap-2 sm:grid-cols-5" method="get">
-        <input type="date" name="from" defaultValue={from} className="h-11 rounded-lg border border-border bg-white px-3" />
-        <input type="date" name="to" defaultValue={to} className="h-11 rounded-lg border border-border bg-white px-3" />
-        <select name="driver" defaultValue={driverId} className="h-11 rounded-lg border border-border bg-white px-3">
+        <DatePicker name="from" value={from} placeholder="From" />
+        <DatePicker name="to" value={to} placeholder="To" />
+        <select name="driver" defaultValue={driverId} className="h-11 rounded-lg border border-border bg-card px-3 text-foreground">
           <option value="">All drivers</option>
           {drivers.map((driver) => (
             <option key={driver.id} value={driver.id}>
@@ -59,7 +60,7 @@ async function ReportsContent({ searchParams }: { searchParams: Promise<Record<s
             </option>
           ))}
         </select>
-        <select name="status" defaultValue={status} className="h-11 rounded-lg border border-border bg-white px-3">
+        <select name="status" defaultValue={status} className="h-11 rounded-lg border border-border bg-card px-3 text-foreground">
           <option value="all">All statuses</option>
           {(Object.keys(tripStatusLabel) as TripStatus[]).map((item) => (
             <option key={item} value={item}>

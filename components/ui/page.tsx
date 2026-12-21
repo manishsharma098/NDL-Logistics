@@ -22,7 +22,7 @@ export function PageHeader({
 }
 
 export function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-border bg-white ${className}`}>{children}</section>;
+  return <section className={`rounded-xl border border-border bg-card ${className}`}>{children}</section>;
 }
 
 export function EmptyState({
@@ -53,8 +53,8 @@ export function PageSkeleton() {
   return (
     <div className="space-y-4">
       <div className="h-7 w-40 rounded-md bg-muted" />
-      <div className="h-24 rounded-xl border border-border bg-white" />
-      <div className="h-72 rounded-xl border border-border bg-white" />
+      <div className="h-24 rounded-xl border border-border bg-card" />
+      <div className="h-72 rounded-xl border border-border bg-card" />
     </div>
   );
 }

@@ -94,7 +94,7 @@ function PhotoStep({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-medium">{photoStageLabel[stage]}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{hint} On a laptop, use the webcam and allow the camera prompt.</p>
         </div>
         {done ? <span className="text-sm font-medium text-primary">Done</span> : null}
       </div>
@@ -277,7 +277,7 @@ function MeterStep({
           {low ? " · uncertain" : ""}
         </p>
       ) : null}
-      {waiting ? <p className="mt-3 text-sm text-[#7a5314]">Waiting for the owner to approve this reading.</p> : null}
+      {waiting ? <p className="mt-3 text-sm text-[#e51e31]">Waiting for the owner to approve this reading.</p> : null}
       {verified && reading?.proposed != null ? (
         <p className="mt-3 text-sm text-primary">Verified KM {formatKm(reading.proposed)}</p>
       ) : null}
@@ -320,7 +320,7 @@ function StartStep({ trip, enabled }: { trip: TripDetail; enabled: boolean }) {
     <Panel className="p-4">
       <h2 className="text-base font-medium">Start trip</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        The button stays off until the empty vehicle, loading photos, goods, and starting KM are done.
+        The button stays off until the empty vehicle, loading photos, goods, and starting KM are done. Allow location as well. A laptop can use its network location.
       </p>
       {error ? (
         <div className="mt-3">

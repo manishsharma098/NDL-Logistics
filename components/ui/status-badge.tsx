@@ -2,11 +2,11 @@ import { cn } from "@/lib/utils";
 import { tripStatusLabel, vehicleStatusLabel, type TripStatus, type VehicleStatus } from "@/types/domain";
 
 const tripStyles: Record<TripStatus, string> = {
-  assigned: "bg-[#f3f4f2] text-[#3e4944]",
-  in_progress: "bg-[#e7f0eb] text-[#1b4332]",
-  pending_review: "bg-[#fbf3e4] text-[#7a5314]",
-  completed: "bg-[#e7f0eb] text-[#1b4332]",
-  cancelled: "bg-[#f3f4f2] text-[#6b736f]",
+  assigned: "bg-[#222222] text-[#f5f5f5]",
+  in_progress: "bg-[#f5f5f5] text-[#121212]",
+  pending_review: "bg-transparent text-[#e51e31] ring-1 ring-[#e51e31]/40",
+  completed: "bg-[#f5f5f5] text-[#121212]",
+  cancelled: "bg-[#222222] text-[#9a9a9a]",
 };
 
 export function TripBadge({ status }: { status: TripStatus }) {
@@ -18,10 +18,10 @@ export function TripBadge({ status }: { status: TripStatus }) {
 }
 
 const vehicleStyles: Record<VehicleStatus, string> = {
-  available: "bg-[#e7f0eb] text-[#1b4332]",
-  on_trip: "bg-[#e8eef8] text-[#23406e]",
-  maintenance: "bg-[#fbf3e4] text-[#7a5314]",
-  inactive: "bg-[#f3f4f2] text-[#6b736f]",
+  available: "bg-[#222222] text-[#f5f5f5]",
+  on_trip: "bg-[#f5f5f5] text-[#121212]",
+  maintenance: "bg-transparent text-[#e51e31] ring-1 ring-[#e51e31]/40",
+  inactive: "bg-[#222222] text-[#9a9a9a]",
 };
 
 export function VehicleBadge({ status }: { status: VehicleStatus }) {

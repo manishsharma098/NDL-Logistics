@@ -37,9 +37,9 @@ async function TripsContent({ searchParams }: { searchParams: Promise<Record<str
           name="q"
           defaultValue={q}
           placeholder="Search trip or location"
-          className="h-11 flex-1 rounded-lg border border-border bg-white px-3"
+          className="h-11 flex-1 rounded-lg border border-border bg-card px-3 text-foreground"
         />
-        <select name="status" defaultValue={status} className="h-11 rounded-lg border border-border bg-white px-3">
+        <select name="status" defaultValue={status} className="h-11 rounded-lg border border-border bg-card px-3 text-foreground">
           <option value="all">All statuses</option>
           {(Object.keys(tripStatusLabel) as TripStatus[]).map((item) => (
             <option key={item} value={item}>
@@ -47,7 +47,7 @@ async function TripsContent({ searchParams }: { searchParams: Promise<Record<str
             </option>
           ))}
         </select>
-        <button className="h-11 rounded-lg border border-border bg-white px-4 text-sm">Filter</button>
+        <button className="h-11 rounded-lg border border-border bg-card px-4 text-sm text-foreground">Filter</button>
       </form>
       <TripTable trips={trips} hrefBase="/owner/trips" />
     </>

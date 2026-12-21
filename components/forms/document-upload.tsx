@@ -26,7 +26,7 @@ export function DocumentUpload({
 
   return (
     <div>
-      <label className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-border bg-white px-3 text-sm font-medium hover:bg-muted">
+      <label className="inline-flex h-10 cursor-pointer items-center rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground hover:bg-muted">
         {pending ? "Uploading…" : label}
         <input
           type="file"

@@ -12,10 +12,10 @@ export function FleetArt() {
         <circle cx="168" cy="214" r="16" fill="#cfd8d3" />
         <circle cx="430" cy="214" r="34" fill="#1a1a1a" />
         <circle cx="430" cy="214" r="16" fill="#cfd8d3" />
-        <rect x="96" y="176" width="64" height="10" rx="5" fill="#1b4332" />
+        <rect x="96" y="176" width="64" height="10" rx="5" fill="#111111" />
       </svg>
       <div className="mt-6 flex items-center gap-3">
-        <span className="h-1.5 w-16 rounded-full bg-[#3ddc84]" />
+        <span className="h-1.5 w-16 rounded-full bg-[#e51e31]" />
         <span className="h-1.5 w-8 rounded-full bg-white/25" />
       </div>
     </div>
