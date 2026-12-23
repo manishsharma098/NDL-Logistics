@@ -10,7 +10,7 @@ import "react-day-picker/style.css";
 
 function readDate(value?: string) {
   if (!value) return undefined;
-  const date = parse(value.slice(0, 10), "yyyy-MM-dd", new Date());
+  const date = parse(value.slice(0, 10), "yyyy-MM-dd", new Date(2000, 0, 1));
   return isValid(date) ? date : undefined;
 }
 

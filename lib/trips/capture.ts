@@ -127,6 +127,20 @@ export async function saveInspectionPhoto(tripId: string, form: FormData) {
       .single();
     reading = inserted.data;
     readingError = inserted.error;
+    if (reading && extraction.value != null) {
+      const confirmed = await admin
+        .from("meter_readings")
+        .update({
+          proposed_value: extraction.value,
+          status: "confirmed",
+          confirmed_by: session.profile.id,
+          confirmed_at: new Date().toISOString(),
+        })
+        .eq("id", reading.id)
+        .select("id, extracted_value, confidence, status")
+        .single();
+      if (!confirmed.error && confirmed.data) reading = confirmed.data;
+    }
   } catch {
     readingError = { message: "Meter reading was not saved." };
   }

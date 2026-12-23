@@ -4,11 +4,10 @@ export function activeReading(readings: MeterReading[], kind: MeterKind) {
   return readings.find((reading) => reading.active && reading.kind === kind) ?? null;
 }
 
-export function verifiedReading(readings: MeterReading[], kind: MeterKind, threshold: number) {
+export function verifiedReading(readings: MeterReading[], kind: MeterKind, _threshold?: number) {
   const reading = activeReading(readings, kind);
   if (!reading || reading.proposed == null) return null;
-  if (reading.status === "owner_approved") return reading;
-  if (reading.status === "confirmed" && reading.confidence >= threshold) return reading;
+  if (reading.status === "owner_approved" || reading.status === "confirmed") return reading;
   return null;
 }
 

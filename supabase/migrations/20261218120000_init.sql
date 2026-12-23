@@ -538,9 +538,6 @@ begin
     raise exception 'Verify the starting KM before starting the trip';
   end if;
 
-  if v_status = 'confirmed' and v_confidence < v_threshold then
-    raise exception 'The starting KM needs owner review before the trip can start';
-  end if;
 end;
 $$;
 

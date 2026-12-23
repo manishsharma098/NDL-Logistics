@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { getSessionContext, requireDriver, requireOwner } from "@/lib/auth";
+import { plannedRoute } from "@/lib/routing";
 import { signedUrlMap } from "@/lib/storage";
 import { asNumber, one } from "@/lib/utils";
 import type {
@@ -53,8 +54,18 @@ function mapTripList(row: TripListRow): TripListItem {
     startKm: asNumber(row.start_km),
     endKm: asNumber(row.end_km),
     totalKm: asNumber(row.total_km),
+    plannedKm: null,
     status: row.status,
   };
+}
+
+async function withPlannedKm(trips: TripListItem[]) {
+  return Promise.all(
+    trips.map(async (trip) => ({
+      ...trip,
+      plannedKm: (await plannedRoute(trip.loadingLocation, trip.deliveryLocation))?.km ?? null,
+    })),
+  );
 }
 
 export async function getDashboard(): Promise<DashboardData> {
@@ -86,7 +97,7 @@ export async function getDashboard(): Promise<DashboardData> {
     drivers: drivers.count ?? 0,
     activeTrips: active.count ?? 0,
     completedTrips: completed.count ?? 0,
-    recent: ((recent.data ?? []) as TripListRow[]).map(mapTripList),
+    recent: await withPlannedKm(((recent.data ?? []) as TripListRow[]).map(mapTripList)),
     notices: (notices.data ?? []).map((notice) => ({
       id: notice.id,
       title: notice.title,
@@ -110,7 +121,7 @@ export async function listTrips(filters: { q?: string; status?: string }) {
   }
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return ((data ?? []) as TripListRow[]).map(mapTripList);
+  return withPlannedKm(((data ?? []) as TripListRow[]).map(mapTripList));
 }
 
 export async function listDrivers(): Promise<DriverRecord[]> {
@@ -244,9 +255,10 @@ export async function getTrip(id: string): Promise<TripDetail> {
 
   const photoPaths = (data.trip_photos ?? []).map((photo) => photo.storage_path);
   const docPaths = (data.documents ?? []).map((document) => document.storage_path);
-  const [photoUrls, docUrls] = await Promise.all([
+  const [photoUrls, docUrls, route] = await Promise.all([
     signedUrlMap("trip-evidence", photoPaths),
     signedUrlMap("documents", docPaths),
+    plannedRoute(data.loading_location, data.delivery_location),
   ]);
   const photoUrlById = new Map(
     (data.trip_photos ?? []).map((photo) => [photo.id, photoUrls.get(photo.storage_path) ?? null]),
@@ -281,6 +293,8 @@ export async function getTrip(id: string): Promise<TripDetail> {
     startKm: asNumber(data.start_km),
     endKm: asNumber(data.end_km),
     totalKm: asNumber(data.total_km),
+    plannedKm: route?.km ?? null,
+    plannedMinutes: route?.minutes ?? null,
     kmFlagged: data.km_flagged,
     kmFlagReason: data.km_flag_reason,
     driver: {
@@ -369,7 +383,7 @@ export async function driverHome() {
     .order("created_at", { ascending: false })
     .limit(30);
   if (error) throw new Error(error.message);
-  const trips = ((data ?? []) as unknown as TripListRow[]).map(mapTripList);
+  const trips = await withPlannedKm(((data ?? []) as unknown as TripListRow[]).map(mapTripList));
   const { data: vehicle } = await supabase
     .from("vehicles")
     .select("registration_number, vehicle_type")

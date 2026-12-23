@@ -19,3 +19,11 @@ export function googleMapsEmbedUrl(query: string) {
 export function googleMapsCoordEmbedUrl(latitude: number, longitude: number) {
   return googleMapsEmbedUrl(`${latitude},${longitude}`);
 }
+
+export function googleMapsDirUrl(from: string, to: string) {
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from)}&destination=${encodeURIComponent(to)}`;
+}
+
+export function googleMapsDirEmbedUrl(from: string, to: string) {
+  return `https://maps.google.com/maps?saddr=${encodeURIComponent(from)}&daddr=${encodeURIComponent(to)}&output=embed`;
+}

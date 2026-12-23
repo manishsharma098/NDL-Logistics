@@ -6,6 +6,7 @@ import { confirmGoods, confirmReading, finishTrip, saveDelivery, startTrip } fro
 import { LiveCamera } from "@/components/camera/live-camera";
 import { GoogleMap } from "@/components/maps/google-map";
 import { LocationPicker } from "@/components/maps/location-picker";
+import { googleMapsDirEmbedUrl, googleMapsDirUrl } from "@/lib/maps";
 import { Alert, Field, Input, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/page";
@@ -13,7 +14,7 @@ import { TripBadge } from "@/components/ui/status-badge";
 import { blobToJpeg } from "@/lib/images";
 import { activeReading, tripChecklist } from "@/lib/trips/readiness";
 import { readPosition, type DevicePosition } from "@/lib/tracking/position";
-import { formatDateTime, formatKm, formatQuantity, percent } from "@/lib/format";
+import { formatDateTime, formatKm, formatQuantity } from "@/lib/format";
 import { photoStageLabel, unitLabel, type PhotoStage, type TripDetail } from "@/types/domain";
 
 export function DriverWorkflow({ trip }: { trip: TripDetail }) {
@@ -38,6 +39,32 @@ export function DriverWorkflow({ trip }: { trip: TripDetail }) {
         <p className="mt-3 text-sm text-muted-foreground">
           {trip.vehicle.number} · {trip.goods ? `${trip.goods.name}, ${formatQuantity(trip.goods.quantity)} ${unitLabel[trip.goods.unit]}` : "Goods not set"}
         </p>
+        <div className="mt-4 rounded-lg border border-border px-3 py-3">
+          <p className="text-lg font-semibold tracking-tight">
+            {trip.plannedKm != null ? `${formatKm(trip.plannedKm)} KM to go` : "Trip distance unavailable"}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {trip.loadingLocation} → {trip.deliveryLocation}
+            {trip.plannedMinutes ? ` · about ${trip.plannedMinutes} min` : ""}
+          </p>
+          <a
+            className="mt-2 inline-flex text-sm font-medium"
+            href={googleMapsDirUrl(trip.loadingLocation, trip.deliveryLocation)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open route in Google Maps
+          </a>
+        </div>
+        <div className="mt-4 overflow-hidden rounded-lg border border-border">
+          <iframe
+            title="Trip route"
+            src={googleMapsDirEmbedUrl(trip.loadingLocation, trip.deliveryLocation)}
+            className="h-56 w-full bg-muted"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <GoogleMap query={trip.loadingLocation} title="Loading location" />
           <GoogleMap query={trip.deliveryLocation} title="Delivery location" />
@@ -293,12 +320,10 @@ function MeterStep({
   const [value, setValue] = useState(reading?.extracted?.toString() ?? reading?.proposed?.toString() ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const low = reading != null && reading.extracted != null && reading.confidence < trip.threshold;
-  const waiting = reading?.status === "needs_review" && reading.proposed != null;
   const verified = reading?.status === "confirmed" || reading?.status === "owner_approved";
-  const canConfirm =
+  const canEdit =
     reading != null &&
-    (reading.status === "extracted" || (reading.status === "needs_review" && reading.proposed == null));
+    ((kind === "start" && trip.status === "assigned") || (kind === "end" && trip.status === "in_progress"));
 
   useEffect(() => {
     setValue(reading?.extracted?.toString() ?? reading?.proposed?.toString() ?? "");
@@ -308,7 +333,7 @@ function MeterStep({
     <Panel className="p-4">
       <h2 className="text-base font-medium">{kind === "start" ? "Starting KM meter" : "Final KM meter"}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Photograph the odometer. The KM from the photo is filled in below. Correct it if the number is wrong.
+        Photograph the odometer. The KM from the photo is saved automatically. Correct it if the number is wrong.
       </p>
       {reading?.photoUrl ? (
         <a href={reading.photoUrl} target="_blank" rel="noreferrer">
@@ -321,22 +346,15 @@ function MeterStep({
       ) : reading ? (
         <p className="mt-4 text-sm">The photo did not show a clear KM. Type the number from the meter in the box below.</p>
       ) : null}
-      {reading ? (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Confidence {percent(reading.confidence)}
-          {low ? " · uncertain" : ""}
-        </p>
-      ) : null}
-      {waiting ? <p className="mt-3 text-sm text-[#e51e31]">Waiting for the owner to approve this reading.</p> : null}
       {verified && reading?.proposed != null ? (
-        <p className="mt-3 text-sm text-primary">Verified KM {formatKm(reading.proposed)}</p>
+        <p className="mt-3 text-sm text-primary">Saved KM {formatKm(reading.proposed)}</p>
       ) : null}
       {error ? (
         <div className="mt-3">
           <Alert>{error}</Alert>
         </div>
       ) : null}
-      {canConfirm && reading ? (
+      {canEdit && reading ? (
         <div className="mt-4 space-y-3">
           <Field label="KM on the meter">
             <Input inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} />
@@ -354,7 +372,7 @@ function MeterStep({
               });
             }}
           >
-            {pending ? "Checking…" : low || reading.extracted == null || value !== String(reading.extracted ?? "") ? "Send for owner review" : "Confirm reading"}
+            {pending ? "Saving…" : "Save KM"}
           </Button>
         </div>
       ) : null}
@@ -516,7 +534,7 @@ function FinishStep({
       <h2 className="text-base font-medium">Finish trip</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {distance != null ? `Calculated distance ${formatKm(distance)} KM. ` : ""}
-        {flagged ? "This distance is large, so the owner will review it before completion." : "Unloading photos, delivery details, and the final KM are required."}
+        {flagged ? "This distance is larger than usual. The trip will still complete." : "Unloading photos, delivery details, and the final KM are required."}
       </p>
       <div className="mt-3">
         <CurrentLocationMap onPosition={setPosition} />
@@ -548,7 +566,7 @@ function FinishStep({
           });
         }}
       >
-        {pending ? "Finishing…" : flagged ? "Send for review" : "Finish trip"}
+        {pending ? "Finishing…" : "Finish trip"}
       </Button>
     </Panel>
   );

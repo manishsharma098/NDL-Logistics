@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageHeader, PageSkeleton, Panel } from "@/components/ui/page";
 import { TripBadge } from "@/components/ui/status-badge";
 import { driverHome } from "@/lib/data/records";
+import { formatKm } from "@/lib/format";
 
 export const metadata = { title: "Trips" };
 
@@ -29,6 +30,9 @@ async function DriverHome() {
               <h2 className="mt-1 text-lg font-semibold">{open.code}</h2>
               <p className="mt-2 text-sm">
                 {open.loadingLocation} → {open.deliveryLocation}
+              </p>
+              <p className="mt-3 text-lg font-semibold tracking-tight">
+                {open.plannedKm != null ? `${formatKm(open.plannedKm)} KM to go` : "Distance unavailable"}
               </p>
             </div>
             <TripBadge status={open.status} />

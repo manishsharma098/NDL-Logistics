@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { GoogleMap } from "@/components/maps/google-map";
+import { googleMapsDirEmbedUrl, googleMapsDirUrl } from "@/lib/maps";
 import { DocumentUpload } from "@/components/forms/document-upload";
 import { TripForm } from "@/components/forms/entity-forms";
 import { CancelTrip, LiveRefresh, ReadingApproval, TripReview } from "@/components/trips/owner-controls";
@@ -85,9 +86,36 @@ function Overview({
           <Info label="Completed" value={formatDateTime(trip.actualCompletion, trip.timezone)} />
           <Info label="Starting KM" value={formatKm(trip.startKm)} />
           <Info label="Ending KM" value={formatKm(trip.endKm)} />
+          <Info label="KM to go" value={trip.plannedKm != null ? `${formatKm(trip.plannedKm)} KM` : "—"} />
           <Info label="Total KM" value={formatKm(trip.totalKm)} />
           <Info label="Latest location" value={trip.latestLocation ? `${trip.latestLocation.latitude.toFixed(5)}, ${trip.latestLocation.longitude.toFixed(5)}` : "No location yet"} />
         </dl>
+        <div className="mt-4 rounded-lg border border-border px-3 py-3">
+          <p className="text-lg font-semibold tracking-tight">
+            {trip.plannedKm != null ? `${formatKm(trip.plannedKm)} KM to go` : "Trip distance unavailable"}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {trip.loadingLocation} → {trip.deliveryLocation}
+            {trip.plannedMinutes ? ` · about ${trip.plannedMinutes} min` : ""}
+          </p>
+          <a
+            className="mt-2 inline-flex text-sm font-medium"
+            href={googleMapsDirUrl(trip.loadingLocation, trip.deliveryLocation)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open route in Google Maps
+          </a>
+        </div>
+        <div className="mt-4 overflow-hidden rounded-lg border border-border">
+          <iframe
+            title="Trip route"
+            src={googleMapsDirEmbedUrl(trip.loadingLocation, trip.deliveryLocation)}
+            className="h-56 w-full bg-muted"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <GoogleMap query={trip.loadingLocation} title="Loading location" />
           <GoogleMap query={trip.deliveryLocation} title="Delivery location" />
@@ -229,7 +257,7 @@ function Readings({ trip }: { trip: TripDetail }) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={reading.photoUrl} alt="Odometer reading" className="mt-3 max-h-64 rounded-lg object-cover" />
             ) : null}
-            <ReadingApproval reading={reading} />
+            {reading.status === "needs_review" ? <ReadingApproval reading={reading} /> : null}
           </Panel>
         ) : null,
       )}

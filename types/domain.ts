@@ -52,6 +52,7 @@ export type TripListItem = {
   startKm: number | null;
   endKm: number | null;
   totalKm: number | null;
+  plannedKm: number | null;
   status: TripStatus;
 };
 
@@ -118,6 +119,8 @@ export type TripDetail = {
   startKm: number | null;
   endKm: number | null;
   totalKm: number | null;
+  plannedKm: number | null;
+  plannedMinutes: number | null;
   kmFlagged: boolean;
   kmFlagReason: string | null;
   driver: { id: string; name: string; phone: string | null; licence: string };

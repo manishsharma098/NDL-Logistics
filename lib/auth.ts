@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
@@ -13,6 +14,8 @@ function asTimeZone(value: unknown): TimeZone {
 
 export const getSessionContext = cache(async () => {
   if (!publicEnv()) return null;
+  // Supabase compares Date.now() with the session expiry. Keep that read out of the prerender.
+  await io();
   const supabase = await createClient();
   const {
     data: { user },

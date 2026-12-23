@@ -18,6 +18,7 @@ import {
 } from "@/lib/validations";
 import { DatePicker, DateTimePicker } from "@/components/ui/date-picker";
 import { LocationPicker } from "@/components/maps/location-picker";
+import { RouteDistance } from "@/components/maps/route-distance";
 import { Alert, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { goodsUnits, timeZones, unitLabel, vehicleTypes, type DriverRecord, type VehicleRecord } from "@/types/domain";
@@ -389,6 +390,7 @@ export function TripForm({
           render={({ field }) => <LocationPicker value={field.value} onChange={field.onChange} placeholder="Search delivery place" />}
         />
       </Field>
+      <RouteDistance from={form.watch("loadingLocation")} to={form.watch("deliveryLocation")} />
       <Field label="Notes">
         <Textarea {...form.register("notes")} />
       </Field>

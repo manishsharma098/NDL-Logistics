@@ -28,6 +28,9 @@ export function TripTable({
                 <p className="mt-1 text-sm text-muted-foreground">
                   {trip.loadingLocation} → {trip.deliveryLocation}
                 </p>
+                <p className="mt-2 text-sm font-medium">
+                  {trip.plannedKm != null ? `${formatKm(trip.plannedKm)} KM to go` : "Distance unavailable"}
+                </p>
               </div>
               <TripBadge status={trip.status} />
             </div>
@@ -55,7 +58,7 @@ export function TripTable({
         <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="border-b border-border text-xs tracking-wide text-muted-foreground uppercase">
             <tr>
-              {["Trip ID", "Driver", "Vehicle number", "Loading location", "Destination", "Starting KM", "Ending KM", "Total KM", "Status", "Action"].map(
+              {["Trip ID", "Driver", "Vehicle number", "Loading location", "Destination", "KM to go", "Starting KM", "Ending KM", "Total KM", "Status", "Action"].map(
                 (heading) => (
                   <th key={heading} className="px-4 py-3 font-medium">
                     {heading}
@@ -72,6 +75,7 @@ export function TripTable({
                 <td className="px-4 py-3">{trip.vehicle}</td>
                 <td className="px-4 py-3">{trip.loadingLocation}</td>
                 <td className="px-4 py-3">{trip.deliveryLocation}</td>
+                <td className="px-4 py-3">{trip.plannedKm != null ? `${formatKm(trip.plannedKm)} KM` : "—"}</td>
                 <td className="px-4 py-3">{formatKm(trip.startKm)}</td>
                 <td className="px-4 py-3">{formatKm(trip.endKm)}</td>
                 <td className="px-4 py-3">{formatKm(trip.totalKm)}</td>
