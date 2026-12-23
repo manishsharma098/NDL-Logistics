@@ -126,7 +126,7 @@ export function LiveCamera({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black text-white">
+    <div className="fixed inset-0 z-[80] flex flex-col bg-black text-white">
       <div className="flex items-center justify-between px-4 py-3">
         <p className="text-sm">Live camera</p>
         <button type="button" onClick={onClose} className="text-sm">
@@ -140,7 +140,7 @@ export function LiveCamera({
       </div>
       <div className="px-4 pt-3 pb-6">
         <p className="mb-3 text-center text-xs leading-5 text-white/70">
-          On a laptop, allow the camera and point the webcam at the vehicle. Gallery upload is not used.
+          Point the camera at the vehicle or meter. If the camera cannot open, close this and use Choose photo.
         </p>
         <Button type="button" size="lg" className="w-full" onClick={capture} disabled={!ready}>
           {ready ? "Capture photo" : "Waiting for camera"}

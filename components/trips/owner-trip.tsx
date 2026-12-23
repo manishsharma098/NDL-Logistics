@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GoogleMap } from "@/components/maps/google-map";
 import { DocumentUpload } from "@/components/forms/document-upload";
 import { TripForm } from "@/components/forms/entity-forms";
 import { CancelTrip, LiveRefresh, ReadingApproval, TripReview } from "@/components/trips/owner-controls";
@@ -87,18 +88,15 @@ function Overview({
           <Info label="Total KM" value={formatKm(trip.totalKm)} />
           <Info label="Latest location" value={trip.latestLocation ? `${trip.latestLocation.latitude.toFixed(5)}, ${trip.latestLocation.longitude.toFixed(5)}` : "No location yet"} />
         </dl>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <GoogleMap query={trip.loadingLocation} title="Loading location" />
+          <GoogleMap query={trip.deliveryLocation} title="Delivery location" />
+        </div>
         {trip.latestLocation ? (
-          <p className="mt-4 text-sm">
-            <a
-              className="font-medium text-primary"
-              href={`https://maps.google.com/?q=${trip.latestLocation.latitude},${trip.latestLocation.longitude}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open latest location
-            </a>
-            <span className="text-muted-foreground"> · updated {formatDateTime(trip.latestLocation.receivedAt, trip.timezone)}</span>
-          </p>
+          <div className="mt-4 space-y-2">
+            <GoogleMap latitude={trip.latestLocation.latitude} longitude={trip.latestLocation.longitude} title="Latest vehicle location" />
+            <p className="text-sm text-muted-foreground">Updated {formatDateTime(trip.latestLocation.receivedAt, trip.timezone)}</p>
+          </div>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">
             Location is recorded while the driver keeps the trip page open. Background tracking needs the future driver app.
@@ -255,14 +253,19 @@ function Delivery({ trip }: { trip: TripDetail }) {
   return (
     <Panel className="p-5 text-sm">
       {trip.delivery ? (
-        <dl className="grid gap-4 sm:grid-cols-2">
-          <Info label="Unloaded" value={formatQuantity(trip.delivery.unloaded)} />
-          <Info label="Damaged" value={formatQuantity(trip.delivery.damaged)} />
-          <Info label="Missing" value={formatQuantity(trip.delivery.missing)} />
-          <Info label="Recorded" value={formatDateTime(trip.delivery.recordedAt, trip.timezone)} />
-          <Info label="Location" value={`${trip.delivery.latitude.toFixed(5)}, ${trip.delivery.longitude.toFixed(5)}`} />
-          <Info label="Notes" value={trip.delivery.notes || "—"} />
-        </dl>
+        <>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <Info label="Unloaded" value={formatQuantity(trip.delivery.unloaded)} />
+            <Info label="Damaged" value={formatQuantity(trip.delivery.damaged)} />
+            <Info label="Missing" value={formatQuantity(trip.delivery.missing)} />
+            <Info label="Recorded" value={formatDateTime(trip.delivery.recordedAt, trip.timezone)} />
+            <Info label="Location" value={`${trip.delivery.latitude.toFixed(5)}, ${trip.delivery.longitude.toFixed(5)}`} />
+            <Info label="Notes" value={trip.delivery.notes || "—"} />
+          </dl>
+          <div className="mt-4">
+            <GoogleMap latitude={trip.delivery.latitude} longitude={trip.delivery.longitude} title="Delivery location" />
+          </div>
+        </>
       ) : (
         <p className="text-muted-foreground">Delivery details have not been entered.</p>
       )}

@@ -17,6 +17,7 @@ import {
   vehicleSchema,
 } from "@/lib/validations";
 import { DatePicker, DateTimePicker } from "@/components/ui/date-picker";
+import { LocationPicker } from "@/components/maps/location-picker";
 import { Alert, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { goodsUnits, timeZones, unitLabel, vehicleTypes, type DriverRecord, type VehicleRecord } from "@/types/domain";
@@ -106,7 +107,11 @@ export function DriverForm({
         </Field>
       </div>
       <Field label="Address" error={form.formState.errors.address?.message}>
-        <Textarea {...form.register("address")} />
+        <Controller
+          control={form.control}
+          name="address"
+          render={({ field }) => <LocationPicker value={field.value} onChange={field.onChange} placeholder="Search the driver address" />}
+        />
       </Field>
       {editing ? null : (
         <Field label="Starting password" error={form.formState.errors.password?.message}>
@@ -337,12 +342,6 @@ export function TripForm({
             ))}
           </Select>
         </Field>
-        <Field label="Loading location" error={form.formState.errors.loadingLocation?.message}>
-          <Input {...form.register("loadingLocation")} />
-        </Field>
-        <Field label="Delivery location" error={form.formState.errors.deliveryLocation?.message}>
-          <Input {...form.register("deliveryLocation")} />
-        </Field>
         <Field label="Goods" error={form.formState.errors.goodsName?.message}>
           <Input {...form.register("goodsName")} />
         </Field>
@@ -376,6 +375,20 @@ export function TripForm({
           />
         </Field>
       </div>
+      <Field label="Loading location" error={form.formState.errors.loadingLocation?.message}>
+        <Controller
+          control={form.control}
+          name="loadingLocation"
+          render={({ field }) => <LocationPicker value={field.value} onChange={field.onChange} placeholder="Search loading place" />}
+        />
+      </Field>
+      <Field label="Delivery location" error={form.formState.errors.deliveryLocation?.message}>
+        <Controller
+          control={form.control}
+          name="deliveryLocation"
+          render={({ field }) => <LocationPicker value={field.value} onChange={field.onChange} placeholder="Search delivery place" />}
+        />
+      </Field>
       <Field label="Notes">
         <Textarea {...form.register("notes")} />
       </Field>

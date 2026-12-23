@@ -28,6 +28,12 @@ export function parseOdometer(
     };
   }
 
+  const sequences = rawText.match(/\d{4,7}/g) ?? [];
+  if (sequences.length > 0) {
+    sequences.sort((a, b) => b.length - a.length);
+    return { value: Number(sequences[0]), confidence: 0.45, rawText };
+  }
+
   const compact = rawText.replace(/\D/g, "");
   if (compact.length >= 4 && compact.length <= 7) {
     return { value: Number(compact), confidence: 0.4, rawText };

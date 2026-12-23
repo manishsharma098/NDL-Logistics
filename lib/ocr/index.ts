@@ -25,7 +25,6 @@ async function getWorker() {
       errorHandler: () => undefined,
     }).then(async (worker) => {
       await worker.setParameters({
-        tessedit_char_whitelist: "0123456789",
         tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
         user_defined_dpi: "300",
       });
@@ -42,15 +41,28 @@ async function getWorker() {
 async function recognizeWithTesseract(image: Buffer): Promise<OcrExtraction> {
   return enqueue(async () => {
     const worker = await getWorker();
-    const result = await worker.recognize(image);
-    const words = (result.data.blocks ?? []).flatMap((block) =>
-      block.paragraphs.flatMap((paragraph) =>
-        paragraph.lines.flatMap((line) =>
-          line.words.map((word) => ({ text: word.text, confidence: word.confidence })),
+    const modes = [PSM.SINGLE_BLOCK, PSM.SINGLE_LINE, PSM.SPARSE_TEXT];
+    let best = parseOdometer("", []);
+
+    for (const mode of modes) {
+      await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: "300" });
+      const result = await worker.recognize(image);
+      const words = (result.data.blocks ?? []).flatMap((block) =>
+        block.paragraphs.flatMap((paragraph) =>
+          paragraph.lines.flatMap((line) =>
+            line.words.map((word) => ({ text: word.text, confidence: word.confidence })),
+          ),
         ),
-      ),
-    );
-    return parseOdometer(result.data.text ?? "", words);
+      );
+      const parsed = parseOdometer(result.data.text ?? "", words);
+      if (parsed.value != null && parsed.confidence < 0.7 && result.data.confidence) {
+        parsed.confidence = roundConfidence(Math.max(parsed.confidence, result.data.confidence / 100));
+      }
+      if (parsed.value != null && parsed.confidence >= best.confidence) best = parsed;
+      if (best.value != null && best.confidence >= 0.7) break;
+    }
+
+    return best;
   });
 }
 

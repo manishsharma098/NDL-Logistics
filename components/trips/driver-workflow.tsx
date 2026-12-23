@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { confirmGoods, confirmReading, finishTrip, saveDelivery, startTrip } from "@/lib/actions/trips";
 import { LiveCamera } from "@/components/camera/live-camera";
+import { GoogleMap } from "@/components/maps/google-map";
+import { LocationPicker } from "@/components/maps/location-picker";
 import { Alert, Field, Input, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/page";
 import { TripBadge } from "@/components/ui/status-badge";
+import { blobToJpeg } from "@/lib/images";
 import { activeReading, tripChecklist } from "@/lib/trips/readiness";
-import { readPosition } from "@/lib/tracking/position";
+import { readPosition, type DevicePosition } from "@/lib/tracking/position";
 import { formatDateTime, formatKm, formatQuantity, percent } from "@/lib/format";
 import { photoStageLabel, unitLabel, type PhotoStage, type TripDetail } from "@/types/domain";
 
@@ -35,6 +38,10 @@ export function DriverWorkflow({ trip }: { trip: TripDetail }) {
         <p className="mt-3 text-sm text-muted-foreground">
           {trip.vehicle.number} · {trip.goods ? `${trip.goods.name}, ${formatQuantity(trip.goods.quantity)} ${unitLabel[trip.goods.unit]}` : "Goods not set"}
         </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <GoogleMap query={trip.loadingLocation} title="Loading location" />
+          <GoogleMap query={trip.deliveryLocation} title="Delivery location" />
+        </div>
       </Panel>
 
       {trip.status === "cancelled" ? (
@@ -55,7 +62,7 @@ export function DriverWorkflow({ trip }: { trip: TripDetail }) {
           <PhotoStep tripId={trip.id} stage="loading" photos={trip.photos.filter((photo) => photo.stage === "loading")} done={checklist.loading} hint="Photograph the goods as they are loaded. You can add more than one." />
           <GoodsStep trip={trip} done={checklist.goods} />
           <MeterStep trip={trip} kind="start" reading={startReading} />
-          <StartStep trip={trip} enabled={checklist.canStart} />
+          <StartStep trip={trip} checklist={checklist} />
         </>
       ) : null}
 
@@ -94,12 +101,12 @@ function PhotoStep({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-medium">{photoStageLabel[stage]}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{hint} On a laptop, use the webcam and allow the camera prompt.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{hint} Take a live photo, or choose a photo if you are testing.</p>
         </div>
         {done ? <span className="text-sm font-medium text-primary">Done</span> : null}
       </div>
       <PhotoGrid photos={photos} alt={photoStageLabel[stage]} />
-      <CaptureButton tripId={tripId} stage={stage} label={done ? "Add another photo" : "Open camera"} />
+      <CaptureButton tripId={tripId} stage={stage} label={done ? "Add another photo" : "Take photo"} />
     </Panel>
   );
 }
@@ -110,10 +117,16 @@ function PhotoGrid({ photos, alt }: { photos: TripDetail["photos"]; alt: string 
     <div className="mt-3 grid grid-cols-3 gap-2">
       {photos.map((photo) =>
         photo.url ? (
-          // Signed URLs are private and short-lived, so they are not passed through the image optimizer.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img key={photo.id} src={photo.url} alt={alt} className="aspect-[4/3] w-full rounded-lg object-cover" />
-        ) : null,
+          <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer">
+            {/* Signed URLs are private and short-lived, so they are not passed through the image optimizer. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.url} alt={alt} className="aspect-[4/3] w-full rounded-lg object-cover" />
+          </a>
+        ) : (
+          <div key={photo.id} className="flex aspect-[4/3] items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">
+            Photo saved
+          </div>
+        ),
       )}
     </div>
   );
@@ -121,6 +134,8 @@ function PhotoGrid({ photos, alt }: { photos: TripDetail["photos"]; alt: string 
 
 function CaptureButton({ tripId, stage, label }: { tripId: string; stage: PhotoStage; label: string }) {
   const router = useRouter();
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const galleryInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -131,9 +146,12 @@ function CaptureButton({ tripId, stage, label }: { tripId: string; stage: PhotoS
     setPending(true);
     setError(null);
     try {
+      const jpeg = await blobToJpeg(blob);
+      if (preview) URL.revokeObjectURL(preview);
+      setPreview(URL.createObjectURL(jpeg));
       const position = await readPosition(meter);
       const body = new FormData();
-      body.set("photo", blob, "capture.jpg");
+      body.set("photo", jpeg, "capture.jpg");
       body.set("stage", stage);
       if (position) {
         body.set("latitude", String(position.latitude));
@@ -144,7 +162,6 @@ function CaptureButton({ tripId, stage, label }: { tripId: string; stage: PhotoS
       const payload = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) throw new Error(payload?.error ?? "The photo could not be saved.");
       if (payload?.error) setError(payload.error);
-      setPreview(null);
       setOpen(false);
       router.refresh();
     } catch (caught) {
@@ -154,28 +171,52 @@ function CaptureButton({ tripId, stage, label }: { tripId: string; stage: PhotoS
     }
   }
 
+  function openCamera() {
+    const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (phone) cameraInput.current?.click();
+    else setOpen(true);
+  }
+
   return (
-    <div className="mt-4">
-      {error ? (
-        <div className="mb-3">
-          <Alert>{error}</Alert>
-        </div>
-      ) : null}
+    <div className="mt-4 space-y-2">
+      {error ? <Alert>{error}</Alert> : null}
       {preview ? (
-        <div className="mb-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt="Preview of the captured inspection photo" className="max-h-56 w-full rounded-lg object-cover" />
-        </div>
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={preview} alt="Preview of the captured inspection photo" className="max-h-56 w-full rounded-lg object-cover" />
       ) : null}
-      <Button type="button" size="lg" className="w-full" onClick={() => setOpen(true)} disabled={pending}>
+      <Button type="button" size="lg" className="w-full" onClick={openCamera} disabled={pending}>
         {pending ? "Saving photo…" : label}
       </Button>
+      <Button type="button" size="lg" variant="outline" className="w-full" onClick={() => galleryInput.current?.click()} disabled={pending}>
+        Choose photo
+      </Button>
+      <input
+        ref={cameraInput}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
+      <input
+        ref={galleryInput}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
       {open ? (
         <LiveCamera
           onClose={() => setOpen(false)}
           onCapture={(blob) => {
-            if (preview) URL.revokeObjectURL(preview);
-            setPreview(URL.createObjectURL(blob));
             setOpen(false);
             void upload(blob);
           }}
@@ -253,23 +294,32 @@ function MeterStep({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const low = reading != null && reading.extracted != null && reading.confidence < trip.threshold;
-  const waiting = reading?.status === "needs_review";
+  const waiting = reading?.status === "needs_review" && reading.proposed != null;
   const verified = reading?.status === "confirmed" || reading?.status === "owner_approved";
+  const canConfirm =
+    reading != null &&
+    (reading.status === "extracted" || (reading.status === "needs_review" && reading.proposed == null));
+
+  useEffect(() => {
+    setValue(reading?.extracted?.toString() ?? reading?.proposed?.toString() ?? "");
+  }, [reading?.id, reading?.extracted, reading?.proposed]);
 
   return (
     <Panel className="p-4">
       <h2 className="text-base font-medium">{kind === "start" ? "Starting KM meter" : "Final KM meter"}</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Photograph the odometer. Check the number before continuing. A low-confidence or corrected number waits for the owner.
+        Photograph the odometer. The KM from the photo is filled in below. Correct it if the number is wrong.
       </p>
       {reading?.photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={reading.photoUrl} alt="Odometer" className="mt-3 max-h-56 w-full rounded-lg object-cover" />
+        <a href={reading.photoUrl} target="_blank" rel="noreferrer">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={reading.photoUrl} alt="Odometer" className="mt-3 max-h-56 w-full rounded-lg object-cover" />
+        </a>
       ) : null}
       {reading?.extracted != null ? (
         <p className="mt-4 text-3xl font-semibold tracking-tight">{formatKm(reading.extracted)}</p>
       ) : reading ? (
-        <p className="mt-4 text-sm">No number was detected. Retake the photo, or the owner can enter it.</p>
+        <p className="mt-4 text-sm">The photo did not show a clear KM. Type the number from the meter in the box below.</p>
       ) : null}
       {reading ? (
         <p className="mt-1 text-sm text-muted-foreground">
@@ -286,7 +336,7 @@ function MeterStep({
           <Alert>{error}</Alert>
         </div>
       ) : null}
-      {reading?.status === "extracted" ? (
+      {canConfirm && reading ? (
         <div className="mt-4 space-y-3">
           <Field label="KM on the meter">
             <Input inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} />
@@ -295,7 +345,7 @@ function MeterStep({
             type="button"
             size="lg"
             className="w-full"
-            disabled={pending}
+            disabled={pending || value.trim() === ""}
             onClick={() => {
               setError(null);
               startTransition(async () => {
@@ -304,24 +354,43 @@ function MeterStep({
               });
             }}
           >
-            {pending ? "Checking…" : low || value !== String(reading.extracted ?? "") ? "Send for owner review" : "Confirm reading"}
+            {pending ? "Checking…" : low || reading.extracted == null || value !== String(reading.extracted ?? "") ? "Send for owner review" : "Confirm reading"}
           </Button>
         </div>
       ) : null}
-      <CaptureButton tripId={trip.id} stage={stage} label={reading ? "Retake meter photo" : "Open camera"} />
+      <CaptureButton tripId={trip.id} stage={stage} label={reading ? "Retake meter photo" : "Take meter photo"} />
     </Panel>
   );
 }
 
-function StartStep({ trip, enabled }: { trip: TripDetail; enabled: boolean }) {
+function StartStep({
+  trip,
+  checklist,
+}: {
+  trip: TripDetail;
+  checklist: ReturnType<typeof tripChecklist>;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [position, setPosition] = useState<DevicePosition | null>(null);
+  const missing = [
+    !checklist.empty ? "empty vehicle photo" : null,
+    !checklist.loading ? "loading photo" : null,
+    !checklist.goods ? "goods confirmation" : null,
+    !checklist.start ? "starting KM" : null,
+  ].filter(Boolean);
+
   return (
     <Panel className="p-4">
       <h2 className="text-base font-medium">Start trip</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        The button stays off until the empty vehicle, loading photos, goods, and starting KM are done. Allow location as well. A laptop can use its network location.
+        {missing.length > 0
+          ? `Finish these first: ${missing.join(", ")}.`
+          : "Allow location so Google Maps can show the exact start point."}
       </p>
+      <div className="mt-3">
+        <CurrentLocationMap onPosition={setPosition} />
+      </div>
       {error ? (
         <div className="mt-3">
           <Alert>{error}</Alert>
@@ -331,16 +400,16 @@ function StartStep({ trip, enabled }: { trip: TripDetail; enabled: boolean }) {
         type="button"
         size="lg"
         className="mt-4 w-full"
-        disabled={!enabled || pending}
+        disabled={!checklist.canStart || pending}
         onClick={() => {
           setError(null);
           startTransition(async () => {
             try {
-              const position = await readPosition(true);
+              const next = position ?? (await readPosition(true));
               const result = await startTrip({
                 tripId: trip.id,
-                latitude: position?.latitude,
-                longitude: position?.longitude,
+                latitude: next?.latitude,
+                longitude: next?.longitude,
               });
               if (!result.ok) setError(result.error);
             } catch (caught) {
@@ -363,11 +432,14 @@ function DeliveryStep({ trip }: { trip: TripDetail }) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [position, setPosition] = useState<DevicePosition | null>(
+    trip.delivery ? { latitude: trip.delivery.latitude, longitude: trip.delivery.longitude, accuracy: null } : null,
+  );
 
   return (
     <Panel className="p-4">
       <h2 className="text-base font-medium">Delivery</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Enter what was unloaded. Location is required.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Enter what was unloaded. Google Maps will show the exact delivery location.</p>
       <div className="mt-4 space-y-3">
         {error ? <Alert>{error}</Alert> : null}
         {message ? <Alert tone="success">{message}</Alert> : null}
@@ -385,6 +457,11 @@ function DeliveryStep({ trip }: { trip: TripDetail }) {
         <Field label="Notes">
           <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
+        <CurrentLocationMap
+          latitude={position?.latitude}
+          longitude={position?.longitude}
+          onPosition={setPosition}
+        />
         <Button
           type="button"
           size="lg"
@@ -395,15 +472,15 @@ function DeliveryStep({ trip }: { trip: TripDetail }) {
             setMessage(null);
             startTransition(async () => {
               try {
-                const position = await readPosition(true);
+                const next = position ?? (await readPosition(true));
                 const result = await saveDelivery({
                   tripId: trip.id,
                   unloadedQuantity: unloaded,
                   damagedQuantity: damaged,
                   missingQuantity: missing,
                   notes,
-                  latitude: position?.latitude,
-                  longitude: position?.longitude,
+                  latitude: next?.latitude,
+                  longitude: next?.longitude,
                 });
                 if (!result.ok) setError(result.error);
                 else setMessage(result.message ?? "Delivery saved.");
@@ -433,6 +510,7 @@ function FinishStep({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [position, setPosition] = useState<DevicePosition | null>(null);
   return (
     <Panel className="p-4">
       <h2 className="text-base font-medium">Finish trip</h2>
@@ -440,6 +518,9 @@ function FinishStep({
         {distance != null ? `Calculated distance ${formatKm(distance)} KM. ` : ""}
         {flagged ? "This distance is large, so the owner will review it before completion." : "Unloading photos, delivery details, and the final KM are required."}
       </p>
+      <div className="mt-3">
+        <CurrentLocationMap onPosition={setPosition} />
+      </div>
       {error ? (
         <div className="mt-3">
           <Alert>{error}</Alert>
@@ -454,11 +535,11 @@ function FinishStep({
           setError(null);
           startTransition(async () => {
             try {
-              const position = await readPosition(true);
+              const next = position ?? (await readPosition(true));
               const result = await finishTrip({
                 tripId: trip.id,
-                latitude: position?.latitude,
-                longitude: position?.longitude,
+                latitude: next?.latitude,
+                longitude: next?.longitude,
               });
               if (!result.ok) setError(result.error);
             } catch (caught) {
@@ -473,21 +554,76 @@ function FinishStep({
   );
 }
 
+function CurrentLocationMap({
+  latitude,
+  longitude,
+  onPosition,
+}: {
+  latitude?: number | null;
+  longitude?: number | null;
+  onPosition?: (position: DevicePosition) => void;
+}) {
+  const [position, setPosition] = useState<DevicePosition | null>(
+    latitude != null && longitude != null ? { latitude, longitude, accuracy: null } : null,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [place, setPlace] = useState("");
+
+  useEffect(() => {
+    let stopped = false;
+    void readPosition(true)
+      .then((next) => {
+        if (stopped || !next) return;
+        setPosition(next);
+        onPosition?.(next);
+      })
+      .catch((caught) => {
+        if (!stopped) setError(caught instanceof Error ? caught.message : "Allow location access.");
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [onPosition]);
+
+  return (
+    <div className="space-y-2">
+      {error ? <p className="text-sm text-muted-foreground">{error} Search the exact place on Google Maps instead.</p> : null}
+      {position ? (
+        <GoogleMap latitude={position.latitude} longitude={position.longitude} title="Current location" />
+      ) : (
+        <LocationPicker
+          value={place}
+          onChange={setPlace}
+          placeholder="Search the exact place"
+          onPlace={(selected) => {
+            const next = { latitude: selected.latitude, longitude: selected.longitude, accuracy: null };
+            setPosition(next);
+            onPosition?.(next);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 function LocationNote({ tripId }: { tripId: string }) {
   const [note, setNote] = useState(
     "Location updates while this page stays open. A browser cannot keep tracking after the page closes or the phone locks.",
   );
+  const [position, setPosition] = useState<DevicePosition | null>(null);
 
   useEffect(() => {
     let stopped = false;
     async function ping() {
       if (stopped || document.visibilityState === "hidden") return;
       try {
-        const position = await readPosition(true);
+        const next = await readPosition(true);
+        if (!next) return;
+        setPosition(next);
         const response = await fetch(`/api/trips/${tripId}/location`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(position),
+          body: JSON.stringify(next),
         });
         if (!response.ok) {
           setNote("Location could not be sent. Keep this page open and allow location access.");
@@ -508,5 +644,10 @@ function LocationNote({ tripId }: { tripId: string }) {
     };
   }, [tripId]);
 
-  return <p className="text-sm text-muted-foreground">{note}</p>;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">{note}</p>
+      {position ? <GoogleMap latitude={position.latitude} longitude={position.longitude} title="Live vehicle location" /> : null}
+    </div>
+  );
 }

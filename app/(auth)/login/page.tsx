@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { FleetArt } from "@/components/auth/fleet-art";
-import { WhatsAppLink } from "@/components/whatsapp-link";
-import { socialActions } from "@/lib/contact";
 import { LoginForm } from "@/components/forms/login-form";
 import { publicEnv } from "@/lib/env";
 import { safeNextPath } from "@/lib/paths";
@@ -69,24 +67,6 @@ async function LoginContent({
               Reset password
             </Link>
           </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {socialActions().map((action) =>
-              action.name === "WhatsApp" ? (
-                <WhatsAppLink key={action.name} className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/80">
-                  {action.name}
-                </WhatsAppLink>
-              ) : (
-                <a
-                  key={action.name}
-                  href={action.href}
-                  {...(action.href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
-                  className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/80"
-                >
-                  {action.name}
-                </a>
-              ),
-            )}
-          </div>
         </div>
       </section>
     </main>

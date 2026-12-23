@@ -1551,7 +1551,10 @@ begin
   where id = p_reading_id and superseded_at is null
   for update;
 
-  if not found or v_reading.status <> 'extracted' then
+  if not found or not (
+    v_reading.status = 'extracted'
+    or (v_reading.status = 'needs_review' and v_reading.proposed_value is null)
+  ) then
     raise exception 'This reading is not waiting for confirmation';
   end if;
 

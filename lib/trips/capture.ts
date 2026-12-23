@@ -119,7 +119,7 @@ export async function saveInspectionPhoto(tripId: string, form: FormData) {
         proposed_value: null,
         confidence: roundConfidence(extraction.confidence),
         raw_text: extraction.rawText,
-        status: extraction.value == null ? "needs_review" : "extracted",
+        status: "extracted",
         latitude,
         longitude,
       })
