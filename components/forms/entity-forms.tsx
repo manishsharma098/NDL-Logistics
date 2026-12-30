@@ -19,6 +19,7 @@ import {
 import { DatePicker, DateTimePicker } from "@/components/ui/date-picker";
 import { LocationPicker } from "@/components/maps/location-picker";
 import { RouteDistance } from "@/components/maps/route-distance";
+import type { PlaceSuggestion } from "@/lib/maps";
 import { Alert, Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { goodsUnits, timeZones, unitLabel, vehicleTypes, type DriverRecord, type VehicleRecord } from "@/types/domain";
@@ -285,6 +286,8 @@ export function TripForm({
   };
 }) {
   const state = useActionError();
+  const [loadingPlace, setLoadingPlace] = useState<PlaceSuggestion | null>(null);
+  const [deliveryPlace, setDeliveryPlace] = useState<PlaceSuggestion | null>(null);
   const form = useForm({
     resolver: zodResolver(tripSchema),
     defaultValues: {
@@ -380,17 +383,44 @@ export function TripForm({
         <Controller
           control={form.control}
           name="loadingLocation"
-          render={({ field }) => <LocationPicker value={field.value} onChange={field.onChange} placeholder="Search loading place" />}
+          render={({ field }) => (
+            <LocationPicker
+              compact
+              value={field.value}
+              placeholder="Type loading place, e.g. Mandi"
+              onChange={(value) => {
+                field.onChange(value);
+                if (!loadingPlace || value !== loadingPlace.label) setLoadingPlace(null);
+              }}
+              onPlace={setLoadingPlace}
+            />
+          )}
         />
       </Field>
       <Field label="Delivery location" error={form.formState.errors.deliveryLocation?.message}>
         <Controller
           control={form.control}
           name="deliveryLocation"
-          render={({ field }) => <LocationPicker value={field.value} onChange={field.onChange} placeholder="Search delivery place" />}
+          render={({ field }) => (
+            <LocationPicker
+              compact
+              value={field.value}
+              placeholder="Type delivery place, e.g. Nerchowk"
+              onChange={(value) => {
+                field.onChange(value);
+                if (!deliveryPlace || value !== deliveryPlace.label) setDeliveryPlace(null);
+              }}
+              onPlace={setDeliveryPlace}
+            />
+          )}
         />
       </Field>
-      <RouteDistance from={form.watch("loadingLocation")} to={form.watch("deliveryLocation")} />
+      <RouteDistance
+        from={form.watch("loadingLocation")}
+        to={form.watch("deliveryLocation")}
+        fromPlace={loadingPlace}
+        toPlace={deliveryPlace}
+      />
       <Field label="Notes">
         <Textarea {...form.register("notes")} />
       </Field>

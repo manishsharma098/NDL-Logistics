@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { confirmGoods, confirmReading, finishTrip, saveDelivery, startTrip } from "@/lib/actions/trips";
+import { confirmGoods, finishTrip, saveDelivery, startTrip } from "@/lib/actions/trips";
 import { LiveCamera } from "@/components/camera/live-camera";
 import { GoogleMap } from "@/components/maps/google-map";
 import { LocationPicker } from "@/components/maps/location-picker";
@@ -12,15 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/page";
 import { TripBadge } from "@/components/ui/status-badge";
 import { blobToJpeg } from "@/lib/images";
-import { activeReading, tripChecklist } from "@/lib/trips/readiness";
+import { tripChecklist } from "@/lib/trips/readiness";
 import { readPosition, type DevicePosition } from "@/lib/tracking/position";
 import { formatDateTime, formatKm, formatQuantity } from "@/lib/format";
 import { photoStageLabel, unitLabel, type PhotoStage, type TripDetail } from "@/types/domain";
 
 export function DriverWorkflow({ trip }: { trip: TripDetail }) {
   const checklist = tripChecklist(trip);
-  const startReading = activeReading(trip.readings, "start");
-  const endReading = activeReading(trip.readings, "end");
 
   return (
     <div className="space-y-4">
@@ -88,7 +86,6 @@ export function DriverWorkflow({ trip }: { trip: TripDetail }) {
           <PhotoStep tripId={trip.id} stage="empty_vehicle" photos={trip.photos.filter((photo) => photo.stage === "empty_vehicle")} done={checklist.empty} hint="Photograph the empty vehicle before loading." />
           <PhotoStep tripId={trip.id} stage="loading" photos={trip.photos.filter((photo) => photo.stage === "loading")} done={checklist.loading} hint="Photograph the goods as they are loaded. You can add more than one." />
           <GoodsStep trip={trip} done={checklist.goods} />
-          <MeterStep trip={trip} kind="start" reading={startReading} />
           <StartStep trip={trip} checklist={checklist} />
         </>
       ) : null}
@@ -98,12 +95,11 @@ export function DriverWorkflow({ trip }: { trip: TripDetail }) {
           <LocationNote tripId={trip.id} />
           <Panel className="p-4 text-sm">
             <p>Started {formatDateTime(trip.actualDeparture, trip.timezone)}</p>
-            <p className="mt-1">Starting KM {formatKm(trip.startKm)}</p>
+            {trip.plannedKm != null ? <p className="mt-1">Trip distance {formatKm(trip.plannedKm)} KM</p> : null}
           </Panel>
           <PhotoStep tripId={trip.id} stage="unloading" photos={trip.photos.filter((photo) => photo.stage === "unloading")} done={checklist.unloading} hint="Photograph the goods being unloaded." />
           <DeliveryStep trip={trip} />
-          <MeterStep trip={trip} kind="end" reading={endReading} />
-          <FinishStep trip={trip} enabled={checklist.canFinish} flagged={checklist.flagged} distance={checklist.distance} />
+          <FinishStep trip={trip} enabled={checklist.canFinish} flagged={checklist.flagged} distance={checklist.distance} checklist={checklist} />
         </>
       ) : null}
     </div>
@@ -167,7 +163,6 @@ function CaptureButton({ tripId, stage, label }: { tripId: string; stage: PhotoS
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
-  const meter = stage === "departure_meter" || stage === "final_meter";
 
   async function upload(blob: Blob) {
     setPending(true);
@@ -176,7 +171,7 @@ function CaptureButton({ tripId, stage, label }: { tripId: string; stage: PhotoS
       const jpeg = await blobToJpeg(blob);
       if (preview) URL.revokeObjectURL(preview);
       setPreview(URL.createObjectURL(jpeg));
-      const position = await readPosition(meter);
+      const position = await readPosition(false);
       const body = new FormData();
       body.set("photo", jpeg, "capture.jpg");
       body.set("stage", stage);
@@ -190,6 +185,10 @@ function CaptureButton({ tripId, stage, label }: { tripId: string; stage: PhotoS
       if (!response.ok) throw new Error(payload?.error ?? "The photo could not be saved.");
       if (payload?.error) setError(payload.error);
       setOpen(false);
+      setPreview((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return null;
+      });
       router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The photo could not be saved.");
@@ -307,80 +306,6 @@ function GoodsStep({ trip, done }: { trip: TripDetail; done: boolean }) {
   );
 }
 
-function MeterStep({
-  trip,
-  kind,
-  reading,
-}: {
-  trip: TripDetail;
-  kind: "start" | "end";
-  reading: ReturnType<typeof activeReading>;
-}) {
-  const stage: PhotoStage = kind === "start" ? "departure_meter" : "final_meter";
-  const [value, setValue] = useState(reading?.extracted?.toString() ?? reading?.proposed?.toString() ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const verified = reading?.status === "confirmed" || reading?.status === "owner_approved";
-  const canEdit =
-    reading != null &&
-    ((kind === "start" && trip.status === "assigned") || (kind === "end" && trip.status === "in_progress"));
-
-  useEffect(() => {
-    setValue(reading?.extracted?.toString() ?? reading?.proposed?.toString() ?? "");
-  }, [reading?.id, reading?.extracted, reading?.proposed]);
-
-  return (
-    <Panel className="p-4">
-      <h2 className="text-base font-medium">{kind === "start" ? "Starting KM meter" : "Final KM meter"}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Photograph the odometer. The KM from the photo is saved automatically. Correct it if the number is wrong.
-      </p>
-      {reading?.photoUrl ? (
-        <a href={reading.photoUrl} target="_blank" rel="noreferrer">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={reading.photoUrl} alt="Odometer" className="mt-3 max-h-56 w-full rounded-lg object-cover" />
-        </a>
-      ) : null}
-      {reading?.extracted != null ? (
-        <p className="mt-4 text-3xl font-semibold tracking-tight">{formatKm(reading.extracted)}</p>
-      ) : reading ? (
-        <p className="mt-4 text-sm">The photo did not show a clear KM. Type the number from the meter in the box below.</p>
-      ) : null}
-      {verified && reading?.proposed != null ? (
-        <p className="mt-3 text-sm text-primary">Saved KM {formatKm(reading.proposed)}</p>
-      ) : null}
-      {error ? (
-        <div className="mt-3">
-          <Alert>{error}</Alert>
-        </div>
-      ) : null}
-      {canEdit && reading ? (
-        <div className="mt-4 space-y-3">
-          <Field label="KM on the meter">
-            <Input inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} />
-          </Field>
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            disabled={pending || value.trim() === ""}
-            onClick={() => {
-              setError(null);
-              startTransition(async () => {
-                const result = await confirmReading({ readingId: reading.id, value });
-                if (!result.ok) setError(result.error);
-              });
-            }}
-          >
-            {pending ? "Saving…" : "Save KM"}
-          </Button>
-        </div>
-      ) : null}
-      <CaptureButton tripId={trip.id} stage={stage} label={reading ? "Retake meter photo" : "Take meter photo"} />
-    </Panel>
-  );
-}
-
 function StartStep({
   trip,
   checklist,
@@ -395,7 +320,6 @@ function StartStep({
     !checklist.empty ? "empty vehicle photo" : null,
     !checklist.loading ? "loading photo" : null,
     !checklist.goods ? "goods confirmation" : null,
-    !checklist.start ? "starting KM" : null,
   ].filter(Boolean);
 
   return (
@@ -520,21 +444,31 @@ function FinishStep({
   enabled,
   flagged,
   distance,
+  checklist,
 }: {
   trip: TripDetail;
   enabled: boolean;
   flagged: boolean;
   distance: number | null;
+  checklist: ReturnType<typeof tripChecklist>;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [position, setPosition] = useState<DevicePosition | null>(null);
+  const missing = [
+    !checklist.unloading ? "unloading photo" : null,
+    !checklist.delivery ? "delivery details" : null,
+  ].filter(Boolean);
   return (
     <Panel className="p-4">
       <h2 className="text-base font-medium">Finish trip</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        {distance != null ? `Calculated distance ${formatKm(distance)} KM. ` : ""}
-        {flagged ? "This distance is larger than usual. The trip will still complete." : "Unloading photos, delivery details, and the final KM are required."}
+        {distance != null ? `Trip distance ${formatKm(distance)} KM. ` : ""}
+        {missing.length > 0
+          ? `Finish these first: ${missing.join(", ")}.`
+          : flagged
+            ? "This distance is larger than usual. The owner will review it."
+            : "Allow location so Google Maps can show the exact finish point."}
       </p>
       <div className="mt-3">
         <CurrentLocationMap onPosition={setPosition} />

@@ -1,36 +1,42 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import { geocodePlace } from "@/lib/geocode";
 
 export type PlannedRoute = {
   km: number;
   minutes: number;
 };
 
-type NominatimPlace = {
-  lat?: string;
-  lon?: string;
+export type RoutePoint = {
+  latitude: number;
+  longitude: number;
 };
 
-async function geocode(query: string) {
+async function drivingRoute(origin: RoutePoint, destination: RoutePoint): Promise<PlannedRoute | null> {
   const response = await fetch(
-    `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`,
-    {
-      headers: {
-        accept: "application/json",
-        "user-agent": "NDL-Logistics/1.0 (trip distance lookup)",
-      },
-      cache: "no-store",
-    },
+    `https://router.project-osrm.org/route/v1/driving/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}?overview=false`,
+    { cache: "no-store" },
   );
   if (!response.ok) return null;
-  const results = (await response.json()) as NominatimPlace[];
-  const latitude = Number(results[0]?.lat);
-  const longitude = Number(results[0]?.lon);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  return { latitude, longitude };
+  const payload = (await response.json()) as {
+    code?: string;
+    routes?: { distance?: number; duration?: number }[];
+  };
+  const meters = payload.routes?.[0]?.distance;
+  const seconds = payload.routes?.[0]?.duration;
+  if (payload.code !== "Ok" || meters == null || !Number.isFinite(meters)) return null;
+  return {
+    km: Math.max(1, Math.round(meters / 1000)),
+    minutes: seconds != null && Number.isFinite(seconds) ? Math.max(1, Math.round(seconds / 60)) : 0,
+  };
 }
 
-export async function plannedRoute(from: string, to: string): Promise<PlannedRoute | null> {
+export async function plannedRoute(
+  from: string,
+  to: string,
+  origin?: RoutePoint | null,
+  destination?: RoutePoint | null,
+): Promise<PlannedRoute | null> {
   "use cache";
   cacheLife("days");
 
@@ -39,26 +45,16 @@ export async function plannedRoute(from: string, to: string): Promise<PlannedRou
   if (start.length < 3 || end.length < 3) return null;
 
   try {
-    const origin = await geocode(start);
-    const destination = await geocode(end);
-    if (!origin || !destination) return null;
-
-    const response = await fetch(
-      `https://router.project-osrm.org/route/v1/driving/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}?overview=false`,
-      { cache: "no-store" },
-    );
-    if (!response.ok) return null;
-    const payload = (await response.json()) as {
-      code?: string;
-      routes?: { distance?: number; duration?: number }[];
-    };
-    const meters = payload.routes?.[0]?.distance;
-    const seconds = payload.routes?.[0]?.duration;
-    if (payload.code !== "Ok" || meters == null || !Number.isFinite(meters)) return null;
-    return {
-      km: Math.max(1, Math.round(meters / 1000)),
-      minutes: seconds != null && Number.isFinite(seconds) ? Math.max(1, Math.round(seconds / 60)) : 0,
-    };
+    const fromPoint =
+      origin && Number.isFinite(origin.latitude) && Number.isFinite(origin.longitude)
+        ? origin
+        : await geocodePlace(start);
+    const toPoint =
+      destination && Number.isFinite(destination.latitude) && Number.isFinite(destination.longitude)
+        ? destination
+        : await geocodePlace(end);
+    if (!fromPoint || !toPoint) return null;
+    return drivingRoute(fromPoint, toPoint);
   } catch {
     return null;
   }

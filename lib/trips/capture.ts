@@ -104,48 +104,19 @@ export async function saveInspectionPhoto(tripId: string, form: FormData) {
 
   const ocrLimit = await allowRate(`ocr:${session.profile.id}`, 30, 3600);
   const extraction = ocrLimit.ok ? await extractOdometer(bytes) : { value: null, confidence: 0, rawText: "" };
-  let reading: { id: string; extracted_value: number | string | null; confidence: number | string; status: string } | null = null;
-  let readingError: { message: string } | null = null;
-  try {
-    const admin = createAdminClient();
-    const inserted = await admin
-      .from("meter_readings")
-      .insert({
-        trip_id: trip.id,
-        company_id: trip.company_id,
-        photo_id: photo.id,
-        kind: stage === "departure_meter" ? "start" : "end",
-        extracted_value: extraction.value,
-        proposed_value: null,
-        confidence: roundConfidence(extraction.confidence),
-        raw_text: extraction.rawText,
-        status: "extracted",
-        latitude,
-        longitude,
-      })
-      .select("id, extracted_value, confidence, status")
-      .single();
-    reading = inserted.data;
-    readingError = inserted.error;
-    if (reading && extraction.value != null) {
-      const confirmed = await admin
-        .from("meter_readings")
-        .update({
-          proposed_value: extraction.value,
-          status: "confirmed",
-          confirmed_by: session.profile.id,
-          confirmed_at: new Date().toISOString(),
-        })
-        .eq("id", reading.id)
-        .select("id, extracted_value, confidence, status")
-        .single();
-      if (!confirmed.error && confirmed.data) reading = confirmed.data;
-    }
-  } catch {
-    readingError = { message: "Meter reading was not saved." };
-  }
+  const reading = await saveMeterReading({
+    tripId: trip.id,
+    companyId: trip.company_id,
+    photoId: photo.id,
+    kind: stage === "departure_meter" ? "start" : "end",
+    extraction,
+    latitude,
+    longitude,
+    confirmedBy: session.profile.id,
+    threshold: session.profile.ocrConfidenceThreshold,
+  });
 
-  if (readingError || !reading) {
+  if (!reading) {
     return {
       status: 200,
       body: {
@@ -168,4 +139,138 @@ export async function saveInspectionPhoto(tripId: string, form: FormData) {
       },
     },
   };
+}
+
+type SavedReading = {
+  id: string;
+  extracted_value: number | string | null;
+  confidence: number | string;
+  status: string;
+};
+
+async function saveMeterReading({
+  tripId,
+  companyId,
+  photoId,
+  kind,
+  extraction,
+  latitude,
+  longitude,
+  confirmedBy,
+  threshold,
+}: {
+  tripId: string;
+  companyId: string;
+  photoId: string;
+  kind: "start" | "end";
+  extraction: { value: number | null; confidence: number; rawText: string };
+  latitude: number | null;
+  longitude: number | null;
+  confirmedBy: string | null;
+  threshold: number;
+}) {
+  try {
+    const admin = createAdminClient();
+    const inserted = await admin
+      .from("meter_readings")
+      .insert({
+        trip_id: tripId,
+        company_id: companyId,
+        photo_id: photoId,
+        kind,
+        extracted_value: extraction.value,
+        proposed_value: null,
+        confidence: roundConfidence(extraction.confidence),
+        raw_text: extraction.rawText,
+        status: "extracted",
+        latitude,
+        longitude,
+      })
+      .select("id, extracted_value, confidence, status")
+      .single();
+    let reading = inserted.data as SavedReading | null;
+    if (inserted.error || !reading) {
+      console.error("Meter reading insert failed", inserted.error?.message ?? "unknown");
+      return null;
+    }
+    if (extraction.value != null && extraction.confidence >= threshold) {
+      const confirmed = await admin
+        .from("meter_readings")
+        .update({
+          proposed_value: extraction.value,
+          status: "confirmed",
+          confirmed_by: confirmedBy,
+          confirmed_at: new Date().toISOString(),
+        })
+        .eq("id", reading.id)
+        .select("id, extracted_value, confidence, status")
+        .single();
+      if (!confirmed.error && confirmed.data) reading = confirmed.data as SavedReading;
+    }
+    return reading;
+  } catch (error) {
+    console.error("Meter reading was not saved", error instanceof Error ? error.message : "unknown");
+    return null;
+  }
+}
+
+export async function ensureMeterReadings(tripId: string) {
+  let admin;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return false;
+  }
+
+  const { data: trip } = await admin.from("trips").select("id, company_id, status").eq("id", tripId).maybeSingle();
+  if (!trip || trip.status === "cancelled" || trip.status === "completed") return false;
+  const { data: company } = await admin.from("companies").select("ocr_confidence_threshold").eq("id", trip.company_id).maybeSingle();
+  const threshold = Number(company?.ocr_confidence_threshold ?? 0.72);
+
+  const [{ data: photos }, { data: readings }] = await Promise.all([
+    admin
+      .from("trip_photos")
+      .select("id, stage, storage_path, latitude, longitude, server_received_at")
+      .eq("trip_id", tripId)
+      .in("stage", ["departure_meter", "final_meter"])
+      .order("server_received_at", { ascending: false }),
+    admin.from("meter_readings").select("id, kind, photo_id, superseded_at").eq("trip_id", tripId),
+  ]);
+
+  const photosWithReading = new Set((readings ?? []).map((reading) => reading.photo_id));
+  let created = false;
+
+  for (const kind of ["start", "end"] as const) {
+    if (kind === "start" && trip.status !== "assigned") continue;
+    if (kind === "end" && trip.status !== "in_progress") continue;
+    const stage = kind === "start" ? "departure_meter" : "final_meter";
+    const photo = (photos ?? []).find((item) => item.stage === stage);
+    if (!photo || photosWithReading.has(photo.id) || photo.latitude == null || photo.longitude == null) continue;
+
+    const { data: existing } = await admin
+      .from("meter_readings")
+      .select("id")
+      .eq("photo_id", photo.id)
+      .maybeSingle();
+    if (existing) continue;
+
+    const downloaded = await admin.storage.from("trip-evidence").download(photo.storage_path);
+    if (downloaded.error || !downloaded.data) continue;
+    const bytes = Buffer.from(await downloaded.data.arrayBuffer());
+    const extraction = await extractOdometer(bytes);
+    const reading = await saveMeterReading({
+      tripId: trip.id,
+      companyId: trip.company_id,
+      photoId: photo.id,
+      kind,
+      extraction,
+      latitude: photo.latitude,
+      longitude: photo.longitude,
+      confirmedBy: null,
+      threshold,
+    });
+    if (reading) created = true;
+  }
+
+  return created;
 }

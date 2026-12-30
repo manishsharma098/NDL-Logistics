@@ -4,6 +4,8 @@ import { z } from "zod";
 import { assertSameOrigin } from "@/lib/rate-limit";
 import { saveInspectionPhoto } from "@/lib/trips/capture";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!assertSameOrigin(request)) {
     return NextResponse.json({ ok: false, error: "Request was rejected." }, { status: 403 });

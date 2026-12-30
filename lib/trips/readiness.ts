@@ -4,6 +4,13 @@ export function activeReading(readings: MeterReading[], kind: MeterKind) {
   return readings.find((reading) => reading.active && reading.kind === kind) ?? null;
 }
 
+export function displayedMeterKm(reading: MeterReading | null | undefined, threshold = 0.72) {
+  if (!reading) return null;
+  if (reading.proposed != null) return reading.proposed;
+  if (reading.extracted != null && reading.confidence >= threshold) return reading.extracted;
+  return null;
+}
+
 export function verifiedReading(readings: MeterReading[], kind: MeterKind, _threshold?: number) {
   const reading = activeReading(readings, kind);
   if (!reading || reading.proposed == null) return null;
@@ -13,37 +20,21 @@ export function verifiedReading(readings: MeterReading[], kind: MeterKind, _thre
 
 export function tripChecklist(trip: TripDetail) {
   const has = (stage: PhotoStage) => trip.photos.some((photo) => photo.stage === stage);
-  const start = verifiedReading(trip.readings, "start", trip.threshold);
-  const end = verifiedReading(trip.readings, "end", trip.threshold);
-  const distance =
-    trip.startKm != null && end?.proposed != null
-      ? end.proposed - trip.startKm
-      : start?.proposed != null && end?.proposed != null
-        ? end.proposed - start.proposed
-        : null;
+  const distance = trip.totalKm ?? trip.plannedKm;
 
   return {
     empty: has("empty_vehicle"),
     loading: has("loading"),
     goods: Boolean(trip.goods?.confirmedAt),
-    start: Boolean(start),
     unloading: has("unloading"),
     delivery: Boolean(trip.delivery),
-    end: Boolean(end),
     distance,
     flagged: distance != null && distance > trip.suspiciousKm,
     canStart:
       trip.status === "assigned" &&
       has("empty_vehicle") &&
       has("loading") &&
-      Boolean(trip.goods?.confirmedAt) &&
-      Boolean(start),
-    canFinish:
-      trip.status === "in_progress" &&
-      has("unloading") &&
-      Boolean(trip.delivery) &&
-      Boolean(end) &&
-      trip.startKm != null &&
-      (end?.proposed ?? -1) >= trip.startKm,
+      Boolean(trip.goods?.confirmedAt),
+    canFinish: trip.status === "in_progress" && has("unloading") && Boolean(trip.delivery),
   };
 }

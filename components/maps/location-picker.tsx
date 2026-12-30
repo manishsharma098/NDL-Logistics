@@ -11,12 +11,14 @@ export function LocationPicker({
   value,
   onChange,
   onPlace,
-  placeholder = "Search a place",
+  placeholder = "Type a place name",
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   onPlace?: (place: PlaceSuggestion) => void;
   placeholder?: string;
+  compact?: boolean;
 }) {
   const listId = useId();
   const [query, setQuery] = useState(value);
@@ -44,6 +46,14 @@ export function LocationPicker({
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  function choose(place: PlaceSuggestion) {
+    setQuery(place.label);
+    setCoords({ latitude: place.latitude, longitude: place.longitude });
+    onChange(place.label);
+    onPlace?.(place);
+    setSuggestions([]);
+  }
+
   async function useCurrentLocation() {
     setLocating(true);
     setError(null);
@@ -53,11 +63,7 @@ export function LocationPicker({
       const response = await fetch(`/api/places?lat=${position.latitude}&lng=${position.longitude}`);
       const payload = (await response.json()) as { place?: PlaceSuggestion; error?: string };
       if (!response.ok || !payload.place) throw new Error(payload.error ?? "The place name could not be read.");
-      setCoords({ latitude: payload.place.latitude, longitude: payload.place.longitude });
-      setQuery(payload.place.label);
-      onChange(payload.place.label);
-      onPlace?.(payload.place);
-      setSuggestions([]);
+      choose(payload.place);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Location could not be read.");
     } finally {
@@ -86,13 +92,7 @@ export function LocationPicker({
               <button
                 type="button"
                 className="w-full px-3 py-2 text-left text-sm hover:bg-muted"
-                onClick={() => {
-                  setQuery(place.label);
-                  setCoords({ latitude: place.latitude, longitude: place.longitude });
-                  onChange(place.label);
-                  onPlace?.(place);
-                  setSuggestions([]);
-                }}
+                onClick={() => choose(place)}
               >
                 {place.label}
               </button>
@@ -100,11 +100,15 @@ export function LocationPicker({
           ))}
         </ul>
       ) : null}
-      <Button type="button" variant="outline" className="w-full" disabled={locating} onClick={() => void useCurrentLocation()}>
-        {locating ? "Finding location…" : "Use current location"}
-      </Button>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <GoogleMap query={value} latitude={coords?.latitude} longitude={coords?.longitude} title={value || "Selected location"} />
+      {compact ? null : (
+        <>
+          <Button type="button" variant="outline" className="w-full" disabled={locating} onClick={() => void useCurrentLocation()}>
+            {locating ? "Finding location…" : "Use current location"}
+          </Button>
+          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <GoogleMap query={value} latitude={coords?.latitude} longitude={coords?.longitude} title={value || "Selected location"} />
+        </>
+      )}
     </div>
   );
 }

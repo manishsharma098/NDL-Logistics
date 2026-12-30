@@ -140,7 +140,7 @@ export function LiveCamera({
       </div>
       <div className="px-4 pt-3 pb-6">
         <p className="mb-3 text-center text-xs leading-5 text-white/70">
-          Point the camera at the vehicle or meter. If the camera cannot open, close this and use Choose photo.
+          Point the camera at the vehicle. If the camera cannot open, close this and use Choose photo.
         </p>
         <Button type="button" size="lg" className="w-full" onClick={capture} disabled={!ready}>
           {ready ? "Capture photo" : "Waiting for camera"}

@@ -101,7 +101,10 @@ export type MeterReading = {
   rawText: string;
   receivedAt: string;
   active: boolean;
+  photoId: string;
   photoUrl: string | null;
+  latitude: number | null;
+  longitude: number | null;
 };
 
 export type TripDetail = {

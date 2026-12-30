@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getSessionContext, requireDriver, requireOwner } from "@/lib/auth";
 import { plannedRoute } from "@/lib/routing";
 import { signedUrlMap } from "@/lib/storage";
+import { ensureMeterReadings } from "@/lib/trips/capture";
 import { asNumber, one } from "@/lib/utils";
 import type {
   DashboardData,
@@ -242,7 +243,7 @@ export async function getTrip(id: string): Promise<TripDetail> {
       vehicles ( id, registration_number, vehicle_type, make_model ),
       goods ( name, quantity, weight, unit, driver_confirmed_at ),
       trip_photos ( id, stage, storage_path, server_received_at, latitude, longitude ),
-      meter_readings ( id, kind, extracted_value, proposed_value, confidence, status, raw_text, created_at, superseded_at, photo_id ),
+      meter_readings ( id, kind, extracted_value, proposed_value, confidence, status, raw_text, created_at, superseded_at, photo_id, latitude, longitude ),
       delivery_proofs ( unloaded_quantity, damaged_quantity, missing_quantity, notes, latitude, longitude, recorded_at ),
       trip_locations ( latitude, longitude, server_received_at, source ),
       documents ( id, kind, file_name, storage_path )
@@ -252,6 +253,16 @@ export async function getTrip(id: string): Promise<TripDetail> {
     .maybeSingle();
 
   if (error || !data) notFound();
+
+  if (await ensureMeterReadings(data.id)) {
+    const refreshed = await supabase
+      .from("meter_readings")
+      .select(
+        "id, kind, extracted_value, proposed_value, confidence, status, raw_text, created_at, superseded_at, photo_id, latitude, longitude",
+      )
+      .eq("trip_id", data.id);
+    if (refreshed.data) data.meter_readings = refreshed.data;
+  }
 
   const photoPaths = (data.trip_photos ?? []).map((photo) => photo.storage_path);
   const docPaths = (data.documents ?? []).map((document) => document.storage_path);
@@ -339,7 +350,10 @@ export async function getTrip(id: string): Promise<TripDetail> {
         rawText: reading.raw_text,
         receivedAt: reading.created_at,
         active: reading.superseded_at == null,
+        photoId: reading.photo_id,
         photoUrl: photoUrlById.get(reading.photo_id) ?? null,
+        latitude: asNumber(reading.latitude),
+        longitude: asNumber(reading.longitude),
       }))
       .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1)),
     delivery: delivery

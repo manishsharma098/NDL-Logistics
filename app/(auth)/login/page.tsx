@@ -44,7 +44,7 @@ async function LoginContent({
           <span className="block">Trust the kilometres.</span>
         </h1>
         <p className="mt-4 max-w-md text-base leading-7 text-white/65 sm:text-lg">
-          One sign-in for the fleet owner and the driver. Photos, meter readings, and delivery stay with the trip.
+          One sign-in for the fleet owner and the driver. Photos and delivery stay with the trip.
         </p>
       </section>
 

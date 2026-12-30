@@ -4,12 +4,13 @@ import { googleMapsDirEmbedUrl, googleMapsDirUrl } from "@/lib/maps";
 import { DocumentUpload } from "@/components/forms/document-upload";
 import { TripForm } from "@/components/forms/entity-forms";
 import { CancelTrip, LiveRefresh, ReadingApproval, TripReview } from "@/components/trips/owner-controls";
+import { MeterEvidence } from "@/components/trips/meter-evidence";
 import { Alert } from "@/components/ui/field";
 import { Panel } from "@/components/ui/page";
 import { TripBadge } from "@/components/ui/status-badge";
 import { formatDateTime, formatKm, formatQuantity, percent } from "@/lib/format";
 import { isoToZonedInput } from "@/lib/format";
-import { activeReading } from "@/lib/trips/readiness";
+import { activeReading, displayedMeterKm } from "@/lib/trips/readiness";
 import { documentLabel, photoStageLabel, unitLabel, type DriverRecord, type PhotoStage, type TripDetail, type VehicleRecord } from "@/types/domain";
 
 const tabs = [
@@ -201,34 +202,74 @@ function Overview({
   );
 }
 
+function meterKm(trip: TripDetail, reading: TripDetail["readings"][number] | undefined) {
+  return displayedMeterKm(reading, trip.threshold);
+}
+
+function drivenKm(trip: TripDetail, endKm: number | null) {
+  if (trip.totalKm != null) return trip.totalKm;
+  if (trip.startKm != null && endKm != null && endKm >= trip.startKm) return endKm - trip.startKm;
+  return null;
+}
+
 function Photos({ trip }: { trip: TripDetail }) {
-  const stages: PhotoStage[] = ["empty_vehicle", "loading", "departure_meter", "unloading", "final_meter"];
+  const stages: PhotoStage[] = ["empty_vehicle", "loading", "unloading"];
+  const meterStages: PhotoStage[] = ["departure_meter", "final_meter"];
+  const visibleStages = [
+    ...stages,
+    ...meterStages.filter((stage) => trip.photos.some((photo) => photo.stage === stage)),
+  ];
   return (
     <div className="space-y-4">
-      {stages.map((stage) => {
+      {visibleStages.map((stage) => {
         const photos = trip.photos.filter((photo) => photo.stage === stage);
+        const meter = stage === "departure_meter" || stage === "final_meter";
         return (
           <Panel key={stage} className="p-5">
             <h2 className="text-sm font-medium">{photoStageLabel[stage]}</h2>
             {photos.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No photo yet.</p> : null}
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {photos.map((photo) => (
-                <figure key={photo.id}>
-                  {photo.url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo.url} alt={photoStageLabel[stage]} className="aspect-[4/3] w-full rounded-lg object-cover" />
-                  ) : (
-                    <div className="aspect-[4/3] rounded-lg bg-muted" />
-                  )}
-                  <figcaption className="mt-1 text-xs text-muted-foreground">
-                    {formatDateTime(photo.receivedAt, trip.timezone)}
-                    {photo.latitude != null && photo.longitude != null
-                      ? ` · ${photo.latitude.toFixed(4)}, ${photo.longitude.toFixed(4)}`
-                      : ""}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+            {meter ? (
+              <div className="mt-3 space-y-5">
+                {photos.map((photo) => {
+                  const reading = trip.readings.find((item) => item.photoId === photo.id);
+                  const km = meterKm(trip, reading);
+                  const saved = reading?.status === "confirmed" || reading?.status === "owner_approved";
+                  return (
+                    <div key={photo.id}>
+                      <MeterEvidence
+                        photoUrl={photo.url}
+                        alt={photoStageLabel[stage]}
+                        km={km}
+                        saved={saved}
+                        latitude={photo.latitude ?? reading?.latitude ?? null}
+                        longitude={photo.longitude ?? reading?.longitude ?? null}
+                        drivenKm={stage === "final_meter" ? drivenKm(trip, km) : trip.totalKm}
+                      />
+                      <p className="mt-2 text-xs text-muted-foreground">{formatDateTime(photo.receivedAt, trip.timezone)}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photos.map((photo) => (
+                  <figure key={photo.id}>
+                    {photo.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo.url} alt={photoStageLabel[stage]} className="aspect-[4/3] w-full rounded-lg object-cover" />
+                    ) : (
+                      <div className="aspect-[4/3] rounded-lg bg-muted" />
+                    )}
+                    <figcaption className="mt-1 text-xs text-muted-foreground">
+                      {formatDateTime(photo.receivedAt, trip.timezone)}
+                      {photo.latitude != null && photo.longitude != null
+                        ? ` · ${photo.latitude.toFixed(4)}, ${photo.longitude.toFixed(4)}`
+                        : ""}
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
           </Panel>
         );
       })}
@@ -253,10 +294,15 @@ function Readings({ trip }: { trip: TripDetail }) {
             <p className="mt-2 text-sm text-muted-foreground">
               Detected {formatKm(reading.extracted)} · Driver entered {formatKm(reading.proposed)} · Confidence {percent(reading.confidence)} · {reading.status.replaceAll("_", " ")}
             </p>
-            {reading.photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={reading.photoUrl} alt="Odometer reading" className="mt-3 max-h-64 rounded-lg object-cover" />
-            ) : null}
+            <MeterEvidence
+              photoUrl={reading.photoUrl}
+              alt="Odometer reading"
+              km={meterKm(trip, reading)}
+              saved={reading.status === "confirmed" || reading.status === "owner_approved"}
+              latitude={reading.latitude}
+              longitude={reading.longitude}
+              drivenKm={reading.kind === "end" ? drivenKm(trip, meterKm(trip, reading)) : trip.totalKm}
+            />
             {reading.status === "needs_review" ? <ReadingApproval reading={reading} /> : null}
           </Panel>
         ) : null,

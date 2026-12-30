@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { getSessionContext } from "@/lib/auth";
 import { allowRate } from "@/lib/rate-limit";
-import { plannedRoute } from "@/lib/routing";
+import { plannedRoute, type RoutePoint } from "@/lib/routing";
+
+function point(lat: string | null, lng: string | null): RoutePoint | null {
+  if (lat == null || lng == null || lat.trim() === "" || lng.trim() === "") return null;
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  return { latitude, longitude };
+}
 
 export async function GET(request: Request) {
   const session = await getSessionContext();
@@ -19,7 +27,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Enter both locations." }, { status: 400 });
   }
 
-  const route = await plannedRoute(from, to);
+  const route = await plannedRoute(
+    from,
+    to,
+    point(url.searchParams.get("fromLat"), url.searchParams.get("fromLng")),
+    point(url.searchParams.get("toLat"), url.searchParams.get("toLng")),
+  );
   if (!route) return NextResponse.json({ error: "The distance could not be calculated." }, { status: 502 });
   return NextResponse.json(route);
 }

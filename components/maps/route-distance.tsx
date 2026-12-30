@@ -2,13 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { formatKm } from "@/lib/format";
-import { googleMapsDirUrl } from "@/lib/maps";
+import { googleMapsDirEmbedUrl, googleMapsDirUrl, type PlaceSuggestion } from "@/lib/maps";
 
-export function RouteDistance({ from, to }: { from: string; to: string }) {
+export function RouteDistance({
+  from,
+  to,
+  fromPlace,
+  toPlace,
+}: {
+  from: string;
+  to: string;
+  fromPlace?: PlaceSuggestion | null;
+  toPlace?: PlaceSuggestion | null;
+}) {
   const [km, setKm] = useState<number | null>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ready = from.trim().length >= 3 && to.trim().length >= 3;
+  const fromLat = fromPlace?.latitude;
+  const fromLng = fromPlace?.longitude;
+  const toLat = toPlace?.latitude;
+  const toLng = toPlace?.longitude;
 
   useEffect(() => {
     if (!ready) {
@@ -19,7 +33,16 @@ export function RouteDistance({ from, to }: { from: string; to: string }) {
     }
     let stopped = false;
     setError(null);
-    void fetch(`/api/distance?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+    const params = new URLSearchParams({ from, to });
+    if (fromLat != null && fromLng != null) {
+      params.set("fromLat", String(fromLat));
+      params.set("fromLng", String(fromLng));
+    }
+    if (toLat != null && toLng != null) {
+      params.set("toLat", String(toLat));
+      params.set("toLng", String(toLng));
+    }
+    void fetch(`/api/distance?${params.toString()}`)
       .then(async (response) => {
         const payload = (await response.json()) as { km?: number; minutes?: number; error?: string };
         if (!response.ok || payload.km == null) throw new Error(payload.error ?? "The distance could not be calculated.");
@@ -34,9 +57,12 @@ export function RouteDistance({ from, to }: { from: string; to: string }) {
     return () => {
       stopped = true;
     };
-  }, [from, to, ready]);
+  }, [from, to, ready, fromLat, fromLng, toLat, toLng]);
 
   if (!ready) return null;
+
+  const origin = fromPlace ? `${fromPlace.latitude},${fromPlace.longitude}` : from;
+  const destination = toPlace ? `${toPlace.latitude},${toPlace.longitude}` : to;
 
   return (
     <div className="rounded-lg border border-border bg-card px-3 py-3">
@@ -51,9 +77,18 @@ export function RouteDistance({ from, to }: { from: string; to: string }) {
       ) : (
         <p className="text-sm text-muted-foreground">{error ?? "Calculating trip distance…"}</p>
       )}
-      <a className="mt-2 inline-flex text-sm font-medium" href={googleMapsDirUrl(from, to)} target="_blank" rel="noreferrer">
+      <a className="mt-2 inline-flex text-sm font-medium" href={googleMapsDirUrl(origin, destination)} target="_blank" rel="noreferrer">
         Open route in Google Maps
       </a>
+      <div className="mt-3 overflow-hidden rounded-lg border border-border">
+        <iframe
+          title="Trip route"
+          src={googleMapsDirEmbedUrl(origin, destination)}
+          className="h-48 w-full bg-muted"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+        />
+      </div>
     </div>
   );
 }

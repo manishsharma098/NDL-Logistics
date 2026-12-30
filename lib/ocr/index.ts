@@ -89,12 +89,31 @@ async function recognizeWithHttp(image: Buffer): Promise<OcrExtraction> {
   };
 }
 
+const OCR_TIMEOUT_MS = 20000;
+
+function withTimeout(task: Promise<OcrExtraction>, fallback: OcrExtraction) {
+  return new Promise<OcrExtraction>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), OCR_TIMEOUT_MS);
+    task.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
+
 export async function extractOdometer(image: Buffer): Promise<OcrExtraction> {
+  const empty = { value: null, confidence: 0, rawText: "" };
   try {
-    if (process.env.OCR_PROVIDER === "http") return await recognizeWithHttp(image);
-    return await recognizeWithTesseract(image);
+    const task = process.env.OCR_PROVIDER === "http" ? recognizeWithHttp(image) : recognizeWithTesseract(image);
+    return await withTimeout(task, empty);
   } catch (error) {
     console.error("Odometer OCR failed", error instanceof Error ? error.message : "unknown");
-    return { value: null, confidence: 0, rawText: "" };
+    return empty;
   }
 }

@@ -34,10 +34,5 @@ export function parseOdometer(
     return { value: Number(sequences[0]), confidence: 0.45, rawText };
   }
 
-  const compact = rawText.replace(/\D/g, "");
-  if (compact.length >= 4 && compact.length <= 7) {
-    return { value: Number(compact), confidence: 0.4, rawText };
-  }
-
   return { value: null, confidence: 0, rawText };
 }

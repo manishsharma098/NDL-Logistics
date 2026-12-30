@@ -6,6 +6,7 @@ import { requireDriver, requireOwner } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { errorMessage, rethrowNavigation } from "@/lib/errors";
 import { zonedInputToIso } from "@/lib/format";
+import { plannedRoute } from "@/lib/routing";
 import {
   approveTripSchema,
   cancelTripSchema,
@@ -287,10 +288,18 @@ export async function finishTrip(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, error: "Allow location access to finish the trip." };
   try {
     const { supabase } = await requireDriver();
+    const { data: trip } = await supabase
+      .from("trips")
+      .select("loading_location, delivery_location")
+      .eq("id", parsed.data.tripId)
+      .maybeSingle();
+    if (!trip) return { ok: false, error: "Trip not found." };
+    const route = await plannedRoute(trip.loading_location, trip.delivery_location);
     const { error } = await supabase.rpc("complete_trip", {
       p_trip_id: parsed.data.tripId,
       p_lat: parsed.data.latitude,
       p_lng: parsed.data.longitude,
+      p_distance: route?.km ?? 0,
     });
     if (error) return { ok: false, error: errorMessage(error) };
     refreshTrip(parsed.data.tripId);
